@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.utils.activity_status import ONGOING
@@ -29,6 +29,8 @@ class Activity(Base):
     max_participants: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=None)
     start_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     end_time: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    announcement: Mapped[Optional[dict]] = mapped_column(JSON)
+    poll: Mapped[Optional[dict]] = mapped_column(JSON)
     signup_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     activity_cover_id: Mapped[str] = mapped_column(
         String(96),
@@ -81,6 +83,8 @@ class ActivitySubItem(Base):
     activity_id: Mapped[int] = mapped_column(ForeignKey("activities.id", ondelete="CASCADE"), nullable=False)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     max_participants: Mapped[int] = mapped_column(Integer, nullable=False)
+    start_time: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    end_time: Mapped[Optional[datetime]] = mapped_column(DateTime)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -114,6 +118,8 @@ class ActivityParticipant(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     display_nickname: Mapped[str] = mapped_column(String(64), nullable=False)
     display_avatar_url: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    signup_note: Mapped[Optional[str]] = mapped_column(String(200))
+    poll_choice: Mapped[Optional[int]] = mapped_column(Integer)
     checked_in_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     checkin_method: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     checkin_lat: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
@@ -161,3 +167,20 @@ class ActivityParticipantSubItem(Base):
 
     participant: Mapped[ActivityParticipant] = relationship(back_populates="sub_item_associations")
     sub_item: Mapped[ActivitySubItem] = relationship(back_populates="participant_associations")
+
+
+class ActivityWaiter(Base):
+    __tablename__ = "activity_waiters"
+    __table_args__ = (UniqueConstraint("activity_id", "user_id", name="uq_activity_waiter"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    activity_id: Mapped[int] = mapped_column(ForeignKey("activities.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+
+
+class ActivityDraft(Base):
+    __tablename__ = "activity_drafts"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    form: Mapped[dict] = mapped_column(JSON)
+    revision: Mapped[str] = mapped_column(String(32))

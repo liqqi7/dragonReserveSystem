@@ -1,0 +1,17 @@
+.viewport { position:relative; display:flex; flex-direction:column; height:100vh; }
+.outside { flex:1; }
+.surface { display:flex; flex-direction:column; background:#fff; color:#111827; height:1073.08rpx; max-height:90vh; border-radius:46.15rpx 46.15rpx 0 0; overflow:hidden; padding-top:15.38rpx; box-sizing:border-box; }
+.high { height:1384.62rpx; }
+.low { height:692.31rpx; }
+.form { background:#f5f5f5; }
+.grip-zone { height:23.08rpx; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.grip { width:69.23rpx; height:7.69rpx; border-radius:4rpx; background:#d1d5db; }
+.form .grip { width:73.08rpx; background:#9ca3af; }
+.heading { display:flex; align-items:center; justify-content:space-between; font-size:38.46rpx; font-weight:700; height:84.62rpx; padding:0 30.77rpx; flex-shrink:0; }
+.form .heading { height:76.92rpx; padding:0 34.62rpx; margin:15.38rpx 0; }
+.close { display:flex; align-items:center; justify-content:center; height:61.54rpx; width:61.54rpx; background:#fff; border-radius:32rpx; }
+.close image { width:38.46rpx; height:38.46rpx; }
+.body { flex:1; min-height:0; }
+.inset { padding:15.38rpx 30.77rpx; }
+.form .inset { padding:0 34.62rpx; }
+.footer { flex-shrink:0; background:#fff; padding:21.15rpx 30.77rpx 46.15rpx; border-top:1rpx solid #e5e7eb; }

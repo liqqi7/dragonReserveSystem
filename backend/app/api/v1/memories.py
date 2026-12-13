@@ -78,12 +78,14 @@ def cancel(memory_id: int, db: Session = Depends(get_db), actor: User = Depends(
     return service.cleanup(db, memory_id, actor, memory.revision, cancel=True)
 
 
-def list_page(db, status, limit, cursor, actor=None, individual=False):
+def list_page(db, status, limit, cursor, actor=None, individual=False, activity_id=None):
     stmt = select(Memory).where(Memory.status == status)
     if actor and individual:
         matching = service.review_media_filter(status)
         stmt = select(Memory).where(select(MemoryMedia.id).where(
             MemoryMedia.memory_id == Memory.id, matching).exists())
+    if activity_id is not None:
+        stmt = stmt.where(Memory.activity_id == activity_id)
     column = Memory.published_at if not actor else Memory.created_at
     if cursor:
         try:
@@ -116,9 +118,9 @@ def list_page(db, status, limit, cursor, actor=None, individual=False):
 
 @router.get("/memories")
 def memories(limit: int = Query(20, ge=1, le=50), cursor: str | None = Query(None, max_length=512),
-             individual: bool = False,
+             individual: bool = False, activity_id: int | None = Query(None, gt=0),
              db: Session = Depends(get_db)):
-    return list_page(db, "published", limit, cursor, individual=individual)
+    return list_page(db, "published", limit, cursor, individual=individual, activity_id=activity_id)
 
 
 @router.get("/memories/{memory_id}")

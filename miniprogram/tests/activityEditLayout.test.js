@@ -9,41 +9,24 @@ const wxml = fs.readFileSync(path.join(page, "activity_edit.wxml"), "utf8");
 const wxss = readWxss(path.join(page, "activity_edit.wxss"));
 const js = fs.readFileSync(path.join(page, "activity_edit.js"), "utf8");
 
-test("edit footer uses the native home indicator exactly once", () => {
-  assert.doesNotMatch(wxml, /footer-home-indicator|footer-touch-bar/);
-  assert.doesNotMatch(wxss, /\.footer-home-indicator|\.footer-touch-bar/);
-  assert.match(wxml, /class="footer" style="padding-bottom:{{footerSafeAreaRpx}}rpx;"/);
-  assert.match(js, /getBottomContentInsetRpx\(\) : Math\.max\(0, getBottomSafeAreaRpx\(\) - 9\.62\)/);
+const composer = fs.readFileSync(path.join(page, "../../templates/inviteEditor.wxml"), "utf8");
+
+test("edit dock reserves the device safe inset exactly once outside the scrolling invitation", () => {
+  assert.match(wxml, /inviteEditor.wxml/);
+  assert.match(composer, /<\/scroll-view>[\s\S]*class="inv-dock" style="padding-bottom:{{footerSafeAreaRpx}}rpx/);
+  assert.doesNotMatch(composer, /footer-home-indicator|footer-touch-bar/);
+  assert.match(wxss, /\.compose-scroll[^}]*flex:1; min-height:0/);
 });
 
-test("edit form uses remaining height without a second footer reservation", () => {
-  assert.match(wxml, /class="edit-scroll" type="list" scroll-y="{{true}}"[^>]*bounces="{{false}}"/);
-  assert.doesNotMatch(wxml, /margin-bottom:{{footerSafeAreaRpx|bottom-spacer/);
-  assert.match(wxss, /\.edit-scroll,[\s\S]*?\.memory-body\s*\{[^}]*flex:\s*1;[^}]*height:\s*0;[^}]*min-height:\s*0;/);
-  assert.match(wxss, /\.edit-page \.footer,[\s\S]*?\.memory-footer\s*\{[^}]*position:\s*relative;[^}]*flex-shrink:\s*0;/);
-});
-
-test("edit time slots match creation and prototype without clipping date-time labels", () => {
-  const createWxss = fs.readFileSync(path.join(__dirname, "../pages/activity_create/activity_create.wxss"), "utf8");
-  assert.match(wxml, /class="time-field" bindtap="openPicker" data-target="start"/);
-  assert.match(wxml, /class="time-field" bindtap="openPicker" data-target="end"/);
-  assert.match(wxml, /class="time-value">\{\{startLabel\}\}<\/text>/);
-  assert.match(wxml, /class="time-value">\{\{endLabel\}\}<\/text>/);
-  assert.doesNotMatch(wxml, /class="time-chevron"/);
-  assert.match(wxss, /\.time-field\s*\{[^}]*flex:\s*1;[^}]*min-width:\s*0;[^}]*height:\s*107\.69rpx;[^}]*justify-content:\s*center;[^}]*white-space:\s*nowrap;/s);
-  assert.match(wxss, /\.time-value\s*\{\s*color:\s*#111827;/);
-  assert.doesNotMatch(wxss, /\.time-value\s*\{[^}]*text-overflow:\s*ellipsis;/s);
-  assert.match(createWxss, /\.time-row\s*\{[^}]*justify-content:center;[^}]*white-space:nowrap;/);
-  assert.match(js, /return `\$\{String\(dateValue\)\.replace\(\/-\/g, "\/"\)\} \$\{timeValue\}`/);
-});
-
-test("edit time picker has a full-screen embedded host on Skyline and WebView", () => {
-  const pickerWxml = fs.readFileSync(path.join(__dirname, "../components/date-time-picker-sheet/index.wxml"), "utf8");
-  assert.match(wxml, /<view class="edit-picker-host \{\{pickerVisible \? 'edit-picker-host--visible' : ''\}\}">/);
-  assert.match(wxml, /<date-time-picker-sheet id="qaEditDateTimePicker" embedded="\{\{true\}\}" visible="\{\{pickerVisible\}\}"/);
-  assert.match(wxss, /\.edit-picker-host\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*20;[^}]*top:\s*0;[^}]*right:\s*0;[^}]*bottom:\s*0;[^}]*left:\s*0;[^}]*pointer-events:\s*none;/s);
-  assert.match(wxss, /\.edit-picker-host--visible\s*\{[^}]*pointer-events:\s*auto;/s);
-  assert.match(pickerWxml, /wx:if="\{\{embedded && containerRendered\}\}"/);
+test("activity and project clocks launch a separate embedded picker inside the active form", () => {
+  assert.match(composer, /data-target="start" bindtap="editTime"/);
+  assert.match(composer, /data-target="end" bindtap="editTime"/);
+  assert.match(composer, /bindclock="editTime"/);
+  const projects = fs.readFileSync(path.join(page, "../../components/activity-subitems-editor/index.wxml"), "utf8");
+  assert.match(projects, /data-index="{{index}}" data-target="start" bindtap="clock"/);
+  assert.match(projects, /data-index="{{index}}" data-target="end" bindtap="clock"/);
+  assert.match(composer, /date-time-picker-sheet slot="picker" embedded="{{true}}" visible="{{pickerVisible}}"/);
+  assert.match(composer, /bindconfirm="timeChosen"/);
 });
 
 test("both edit time fields open the picker and persist confirmed values", () => {

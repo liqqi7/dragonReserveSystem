@@ -17,6 +17,15 @@ for (const [name, viewport, content, footer] of [
       JSON.parse(fs.readFileSync(`${base}.json`, "utf8")).disableScroll,
       true,
     );
+    if (name.startsWith("activity_")) {
+      assert.match(markup, /inviteEditor.wxml/);
+      const composer = fs.readFileSync(path.join(__dirname, "../templates/inviteEditor.wxml"), "utf8");
+      assert.match(composer, /<scroll-view type="list" scroll-y class="compose-scroll"/);
+      assert.match(styles, /\.composer[^}]*height:100vh; display:flex; flex-direction:column/);
+      assert.match(styles, /\.compose-scroll[^}]*flex:1; min-height:0/);
+      assert.match(composer, /<\/scroll-view>[\s\S]*class="inv-dock"/);
+      return;
+    }
     assert.match(
       markup,
       new RegExp(

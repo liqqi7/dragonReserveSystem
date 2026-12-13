@@ -48,9 +48,9 @@ for (const [name, handler, minimums] of [
 
   test(`${name}: disabled quota icons keep the prototype white button and gray icon`, () => {
     const pageDir = path.join(__dirname, `../pages/${name}`);
-    const wxml = fs.readFileSync(path.join(pageDir, `${name}.wxml`), "utf8");
-    const wxss = fs.readFileSync(path.join(pageDir, `${name}.wxss`), "utf8");
-    const minimum = name === "activity_create" ? "3" : "minParticipants";
+    const wxml = fs.readFileSync(path.join(pageDir, "../../templates/inviteEditor.wxml"), "utf8");
+    const wxss = fs.readFileSync(path.join(pageDir, "../../styles/inviteEditor.wxss"), "utf8");
+    const minimum = "minParticipants";
     for (const [comparison, icon] of [[`<= ${minimum}`, "minus"], [">= 999", "plus"]]) {
       assert.ok(wxml.includes(`form.maxParticipants ${comparison} ? 'step-button--disabled' : ''`));
       assert.ok(wxml.includes(`aria-disabled="{{form.maxParticipants ${comparison}}}"`));

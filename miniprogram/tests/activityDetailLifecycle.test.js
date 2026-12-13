@@ -39,6 +39,14 @@ function createEditFlow() {
       getApp: () => app,
       wx, console, setTimeout, clearTimeout,
       require: name => {
+        if (name === "./inviteActions" || name === "../../utils/inviteEditor") {
+          const shared = path.resolve(path.dirname(filename),name + ".js");
+          const module = {exports:{}};
+          vm.runInNewContext(fs.readFileSync(shared,"utf8"), {
+            module, wx, require: id => id === "../../services/activity" ? service : require(path.resolve(path.dirname(shared),id))
+          });
+          return module.exports;
+        }
         if (name === "../../services/activity") return service;
         if (name === "../../utils/activityForm") return { ...activityForm, validateActivityForm: () => ({ ok: true }) };
         return require(path.resolve(path.dirname(filename), name));
@@ -67,19 +75,28 @@ function createEditFlow() {
   return { detailPage, editPage, calls, emitted };
 }
 
-for (const action of ["saveActivity", "cancelActivity"]) {
-  test(`edit ${action} returns to one detail refresh after the opener prefill`, async () => {
-    const { detailPage, editPage, calls, emitted } = createEditFlow();
-    assert.deepEqual(calls, [], "prefilled edit entry does not fetch an unused detail");
-    assert.equal(editPage.data.form.name, "Original");
-    editPage[action]();
-    await new Promise(setImmediate);
-    assert.deepEqual(calls, [action === "saveActivity" ? "PATCH" : "CANCEL", "GET"]);
-    assert.deepEqual(emitted, ["initActivityEdit"]);
-    if (action === "saveActivity") assert.equal(detailPage.data.activity.name, "Updated");
-    else assert.equal(detailPage.data.activity.status, "已取消");
-  });
-}
+test("saving the editor returns to one detail refresh after the opener prefill", async () => {
+  const { detailPage, editPage, calls, emitted } = createEditFlow();
+  assert.deepEqual(calls, [], "prefilled edit entry does not fetch an unused detail");
+  assert.equal(editPage.data.form.name, "Original");
+  editPage.saveActivity();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, ["PATCH", "GET"]);
+  assert.deepEqual(emitted, ["initActivityEdit"]);
+  assert.equal(detailPage.data.activity.name, "Updated");
+});
+
+test("cancelling from management refreshes the active detail without re-entering edit", async () => {
+  const { detailPage, editPage, calls } = createEditFlow();
+  editPage.editorBack();
+  await new Promise(setImmediate);
+  detailPage.manageAction({currentTarget:{dataset:{action:"cancel"}}});
+  assert.equal(detailPage.data.sheet,"confirm");
+  assert.deepEqual(calls,["GET"]);
+  await detailPage.answer();
+  assert.deepEqual(calls,["GET","CANCEL","GET"]);
+  assert.equal(detailPage.data.activity.status,"已取消");
+});
 
 test("an unchanged edit returns through the same single-refresh lifecycle", async () => {
   const { detailPage, editPage, calls } = createEditFlow();
@@ -87,4 +104,19 @@ test("an unchanged edit returns through the same single-refresh lifecycle", asyn
   await new Promise(setImmediate);
   assert.deepEqual(calls, ["GET"]);
   assert.equal(detailPage.data.activity.name, "Original");
+});
+
+test("only the ended roster groups attendance while keeping member actions in display order", () => {
+  const {detailPage: p} = createEditFlow();
+  const participants = [1, 2, 3, 4].map(id => ({
+    id, userId: String(id), name: String(id), signedUpAtMs: id, checkedInAt: id % 2 ? "16:30" : ""
+  }));
+  p.loadAlbum = () => {};
+  for (const status of ["进行中","已结束"]) {
+    p.applyActivity({...p.data.activity, status, participants, checkinCount: 2});
+    const rows = p.data.participantDrawerList;
+    assert.deepEqual(Array.from(rows, r => r.id), status === "已结束" ? [3, 1, 4, 2] : [4, 3, 2, 1]);
+    assert.deepEqual(Array.from(rows, r => r.groupLabel).filter(Boolean),
+      status === "已结束" ? ["已签到 · 2 人", "未签到 · 2 人"] : []);
+  }
 });

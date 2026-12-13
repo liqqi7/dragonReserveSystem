@@ -72,7 +72,9 @@ test('Skyline retains its prototype offsets and CSS-owned boardgame/map footer s
   const detail = load('activity_detail', 'skyline', 390, 34).instance;
   detail.onResize(); assert.equal(detail.data.bottomBarSafeAreaRpx, 44.23);
   assert.equal(detail.data.signupBottomInsetRpx, 65.38);
-  for (const name of ['checkin_map', 'boardgame_intake', 'boardgame_plays', 'boardgame_scoresheet']) {
+  const checkin = load('checkin_map', 'skyline', 390, 34).instance;
+  checkin.onResize(); assert.ok(checkin.data.footerPaddingRpx >= 65);
+  for (const name of ['boardgame_intake', 'boardgame_plays', 'boardgame_scoresheet']) {
     const p = load(name, 'skyline', 390, 34).instance;
     p.onResize(); assert.equal(p.data.footerPaddingRpx, null);
   }
@@ -93,8 +95,8 @@ test('tab content reserves the same fixed 52px navigation height and shared bott
 
 test('signup, library and component geometry each reserves the added spacing once', () => {
   const detail = source('pages/activity_detail/activity_detail.wxml');
-  assert.match(detail, /signupSheetContentHeightRpx}}rpx \+ {{signupBottomInsetRpx}}rpx/);
-  assert.match(detail, /project-confirm-bar" style="padding-bottom:{{signupBottomInsetRpx}}rpx/);
+  assert.match(detail, /signupSheetContentHeightRpx}}rpx/);
+  assert.match(detail, /project-confirm-bar" style="padding-bottom:{{signupBottomInsetRpx > 46/);
   const library = source('pages/boardgame_library/boardgame_library.wxml');
   assert.match(library, /height:calc\(123\.07692rpx \+ /);
   assert.match(library, /class="library-add" style="{{bottomContentInsetRpx/);

@@ -4,8 +4,8 @@
   "componentFramework": "glass-easel",
   "usingComponents": {
     "create-access-dialog": "../../components/create-access-dialog/index",
-    "participants-drawer": "../../components/participants-drawer/index",
-    "profile-editor-dialog": "../../components/profile-editor-dialog/index"
+    "invite-sheet": "../../components/invite-sheet/index",
+    "date-time-picker-sheet": "../../components/date-time-picker-sheet/index"
   },
   "disableScroll": true
 }

@@ -102,12 +102,39 @@ def test_merge_memory_and_plays_from_both_production_heads(migration_db):
     tables = set(inspect(engine).get_table_names())
     assert {"memories", "boardgame_plays"} <= tables
 
-    assert_success(migrate("upgrade", "head"))
+    assert_success(migrate("upgrade", "20261027_0026"))
 
     assert set(inspect(engine).get_table_names()) == tables
     with engine.connect() as connection:
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261027_0026"
         assert connection.scalar(text("SELECT nickname FROM users WHERE id=1")) == "preserve"
+
+
+def test_invitation_upgrade_preserves_existing_signups(migration_db):
+    engine, migrate = migration_db
+    assert_success(migrate("upgrade", "20261027_0026"))
+    tables = set(inspect(engine).get_table_names())
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO users (id,nickname,role) VALUES (1,'host','admin'),(2,'guest','user')"))
+        connection.execute(text("""INSERT INTO activities
+            (id,name,start_time,end_time,created_by,signup_enabled)
+            VALUES (1,'night','2026-12-12 23:30:00','2026-12-13 00:30:00',1,1)"""))
+        connection.execute(text("""INSERT INTO activity_sub_items (id,activity_id,name,max_participants)
+            VALUES (1,1,'dinner',8)"""))
+        connection.execute(text("""INSERT INTO activity_participants (id,activity_id,user_id,display_nickname)
+            VALUES (1,1,2,'guest')"""))
+
+    assert_success(migrate("upgrade", "head"))
+    assert set(inspect(engine).get_table_names()) == tables | {"activity_drafts", "activity_waiters"}
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "20261212_0027"
+        assert connection.execute(text("""SELECT a.name, TIMESTAMPDIFF(MINUTE,a.start_time,a.end_time),
+            s.name, s.max_participants, p.user_id, p.display_nickname,
+            a.announcement, a.poll, s.start_time, s.end_time, p.signup_note, p.poll_choice
+            FROM activities a JOIN activity_sub_items s ON s.activity_id=a.id
+            JOIN activity_participants p ON p.activity_id=a.id WHERE a.id=1""")).one() == (
+            "night", 60, "dinner", 8, 2, "guest", None, None, None, None, None, None
+        )
 
 
 def test_status_backfill_and_dynamic_foreign_key_rollback(migration_db):

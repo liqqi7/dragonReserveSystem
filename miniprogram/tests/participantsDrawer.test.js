@@ -474,29 +474,13 @@ test("drawer keeps stable QA anchors and page integration events", () => {
   assert.match(wxml, /id="qaParticipantsProgress"/);
   assert.match(wxml, /id="qaParticipantsTable"/);
   assert.match(wxml, /id="qaParticipantsEmpty"/);
-  const pageWxml = fs.readFileSync(
-    path.join(__dirname, "../pages/activity_detail/activity_detail.wxml"),
-    "utf8",
-  );
-  const pageJson = JSON.parse(
-    fs.readFileSync(
-      path.join(__dirname, "../pages/activity_detail/activity_detail.json"),
-      "utf8",
-    ),
-  );
-  assert.match(pageWxml, /<participants-drawer/);
-  assert.match(pageWxml, /id="qaParticipantsDrawer"/);
-  assert.match(pageWxml, /bindclose="closeParticipantsDrawer"/);
-  assert.match(pageWxml, /bindretrocheckin="adminRetroCheckin"/);
-  assert.match(pageWxml, /bindcancelcheckin="adminCancelCheckin"/);
-  assert.match(pageWxml, /bindremove="removeParticipant"/);
-  assert.match(pageWxml, /is-admin="\{\{isAdmin\}\}"/);
-  assert.doesNotMatch(pageWxml, /activity-status=/);
-  assert.doesNotMatch(js, /activityStatus/);
-  assert.equal(
-    pageJson.usingComponents["participants-drawer"],
-    "../../components/participants-drawer/index",
-  );
+  const sheets = fs.readFileSync(path.join(__dirname, "../pages/activity_detail/sheets.wxml"), "utf8");
+  assert.match(sheets, /id="qaParticipantsDrawer"/);
+  assert.match(sheets, /bindclose="closeSheet"/);
+  assert.match(sheets, /bindtap="personAction"/);
+  assert.match(sheets, /isAdmin && !invite.upcoming/);
+  assert.match(sheets, /item.checkedInAt \? 'undo' : 'check'/);
+  assert.match(sheets, /data-action="remove"/);
 });
 
 test("admin action SVGs are valid stroked assets with non-empty paths", () => {

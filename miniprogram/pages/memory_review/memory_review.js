@@ -60,7 +60,13 @@ Page({
       if (this._unloaded || generation !== this._generation) return;
       const items = reset ? [] : this.data.items.slice();
       const seen = new Set(items.map((item) => item.id));
-      result.items.flatMap(memory.reviewCards).forEach((item) => {
+      result.items.flatMap(submission => {
+        const cards = memory.reviewCards(submission);
+        if (submission.status === "pending" && cards.length > 1) {
+          for (const card of cards) card.canBatch = true;
+        }
+        return cards;
+      }).forEach((item) => {
         if (!seen.has(item.id)) {
           items.push(item);
           seen.add(item.id);
@@ -239,8 +245,10 @@ Page({
   open(e) {
     const item = this.data.items.find((item) => item.id === Number(e.currentTarget.dataset.id));
     if (!item) return;
+    const batch = e.currentTarget.dataset.batch && item.canBatch && item.status === "pending";
+    const target = batch ? `batch=1&focus_id=${item.media_id}` : `media_id=${item.media_id}`;
     wx.navigateTo({
-      url: `/pages/memory_detail/memory_detail?id=${item.memory_id}&admin=1&media_id=${item.media_id}`,
+      url: `/pages/memory_detail/memory_detail?id=${item.memory_id}&admin=1&${target}`,
     });
   },
   async askCleanup(e) {

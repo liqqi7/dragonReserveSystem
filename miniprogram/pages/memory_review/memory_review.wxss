@@ -170,6 +170,10 @@
   gap: 7.69231rpx;
   flex: none;
 }
+.review-media-label {
+  flex: none;
+  min-width: 50rpx;
+}
 .review-meta image {
   width: 23.07692rpx;
   height: 23.07692rpx;

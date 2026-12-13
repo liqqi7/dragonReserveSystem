@@ -21,7 +21,7 @@ test("share uses the pre-generated URL and never falls back to original GIF", ()
 test("detail adapter consumes the stored URL; button has no render-loading gate", () => {
   const adapted = adaptActivity({ id: 42, start_time: "2026-12-31T19:30:00", participants: [], share_preview_image_url: "https://example.com/share.png" });
   assert.equal(adapted.sharePreviewImageUrl, "https://example.com/share.png");
-  const wxml = fs.readFileSync(path.join(pageDir, "activity_detail.wxml"), "utf8");
+  const wxml = fs.readFileSync(path.join(pageDir, "sheets.wxml"), "utf8");
   const js = fs.readFileSync(path.join(pageDir, "activity_detail.js"), "utf8");
   assert.match(wxml, /open-type="share"/);
   assert.doesNotMatch(wxml, /sharePreviewLoading/);

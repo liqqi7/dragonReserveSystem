@@ -1,0 +1,19 @@
+<invite-sheet wx:if="{{sheet === 'poll'}}" title="活动投票" form="{{true}}" size="high" footer="{{true}}" safe="{{safeBottomRpx}}" busy="{{busy}}" bindclose="closeSheet">
+  <view class="d-card">
+    <text class="d-label">问题</text>
+    <input class="d-input" value="{{pollQuestion}}" bindinput="pollInput" maxlength="80" disabled="{{pollLocked}}" placeholder="想让大家决定什么？" placeholder-style="color:#9CA3AF;"/>
+  </view>
+  <view class="d-card">
+    <text class="d-label">投票选项 · 单选</text>
+    <view class="d-line" wx:for="{{pollOptions}}" wx:key="index">
+      <text class="d-label">{{index + 1}}　</text>
+      <input class="d-input d-flex" value="{{item}}" data-index="{{index}}" bindinput="pollInput" maxlength="40" disabled="{{pollLocked}}" placeholder="请输入选项" placeholder-style="color:#9CA3AF;"/>
+      <text wx:if="{{!pollLocked && pollOptions.length > 2}}" class="d-action" data-index="{{index}}" bindtap="removeOption">移除</text>
+    </view>
+    <view wx:if="{{!pollLocked && pollOptions.length < 6}}" class="d-action" bindtap="addOption"><text>＋ 新增选项</text></view>
+  </view>
+  <view class="d-card inv-row" bindtap="pickDeadline"><text class="d-text">截止时间</text><text class="d-text">{{pollDeadline || '请选择'}} ›</text></view>
+  <text class="d-hint">{{pollLocked ? '已有投票或投票已截止，不能修改。' : '限已报名成员参与，截止后只展示结果。'}}</text>
+  <view slot="actions" class="d-actions"><view wx:if="{{pollLocked}}" class="d-primary" bindtap="closeSheet"><text>关闭</text></view><view wx:else class="d-primary" bindtap="savePoll"><text>{{activityId ? '保存并开放' : '完成'}}</text></view></view>
+  <date-time-picker-sheet slot="picker" embedded="{{true}}" visible="{{pickingDeadline}}" mode="datetime" title="截止时间" value="{{pollDeadline}}" minute-step="{{1}}" bindclose="closeDeadline" bindconfirm="setDeadline" />
+</invite-sheet>

@@ -31,6 +31,14 @@ function makePage() {
     getApp: () => app,
     Page: value => { definition = value; },
     require: name => {
+      if (name === "./inviteActions") {
+        const module = {};
+        vm.runInNewContext(fs.readFileSync(path.join(pageDirectory, "inviteActions.js"), "utf8"), {
+          module, require: pathName => require(path.resolve(pageDirectory, pathName)),
+          wx: { nextTick: callback => nextTicks.push(callback) }
+        });
+        return module.exports;
+      }
       if (name === "../../services/logger") return { logPageError() {} };
       if (name === "../../services/activity") return {
         signupActivity(activityId, selectedIds) {
@@ -146,7 +154,7 @@ test("empty selection sends no signup; pending signup locks selection and preven
   assert.equal(h.page.data.showSubItemSignup, false);
   assert.deepEqual(plain(h.page.data.signupSelection), []);
   assert.equal(h.refreshes.length, 1);
-  assert.equal(h.notifications.at(-1).title, "报名成功");
+  assert.equal(h.page._signupReceipt, "报名成功");
   assert.equal(h.page.data.showSignupConfetti, false, "wait for the native sheet to finish closing");
   h.page.onSubItemSignupAfterLeave();
   assert.equal(h.page.data.showSignupConfetti, true);
@@ -154,46 +162,45 @@ test("empty selection sends no signup; pending signup locks selection and preven
   assert.equal(h.canvasQueries.length, 1, "duplicate afterleave cannot replay the effect");
 });
 
-test("failed signup releases the lock and refreshes project availability before reopening", async () => {
+test("full project refreshes in place and keeps the note and remaining selections", async () => {
   const h = makePage();
   h.page.directSignup(h.page.data.activity);
   h.flushNextTick();
   h.page.toggleSignupOption(tap({ id: 101 }));
   h.page.confirmSubItemSignup();
+  h.page.data.signupNote = "需要帐篷";
+  h.page.data.activity.subItems[0].current_participants = 4;
   h.requests[0].reject(new Error("该子项目人数已满"));
   await tick();
   assert.equal(h.page.data.signupSubmitting, false);
-  assert.equal(h.page.data.showSubItemSignup, false);
-  assert.deepEqual(plain(h.page.data.signupSelection), []);
+  assert.equal(h.page.data.showSubItemSignup, true);
   assert.equal(h.refreshes.length, 1);
-  assert.equal(h.notifications.at(-1).title, "该子项目人数已满");
-  h.page.onSubItemSignupAfterLeave();
+  assert.match(h.page.data.signupHint, /项目余位/);
+  assert.equal(h.page.data.signupNote, "需要帐篷");
   assert.equal(h.page.data.showSignupConfetti, false);
-
-  h.page.data.activity.subItems[0].current_participants = 4;
-  h.page.directSignup(h.page.data.activity);
-  h.flushNextTick();
   h.page.toggleSignupOption(tap({ id: 101 }));
   assert.equal(h.page.data.showSubItemSignup, true);
   assert.deepEqual(plain(h.page.data.signupSelection), []);
   assert.equal(h.page.data.signupOptions[0].full, true);
 });
 
-test("activities without sub-projects retain direct signup and do not open the project picker", async () => {
+test("single signup has an optional note, no project requirement and one receipt", async () => {
   for (const subItems of [[], undefined]) {
     const h = makePage();
     h.page.data.activity.subItems = subItems;
     h.page.directSignup(h.page.data.activity);
     h.flushNextTick();
+    assert.equal(h.requests.length, 0);
+    assert.equal(h.page.data.showSubItemSignup, true);
+    h.page.confirmSubItemSignup();
     assert.equal(h.requests.length, 1);
     assert.deepEqual(h.requests[0].selectedIds, []);
-    assert.equal(h.page.data.subItemSignupContainerRendered, false);
-    assert.equal(h.page.data.showSubItemSignup, false);
-    assert.equal(h.page.data.showSignupConfetti, false, "wait for successful signup");
+    assert.equal(h.page.data.showSignupConfetti, false);
     h.requests[0].resolve();
     await tick();
+    h.page.onSubItemSignupAfterLeave();
     assert.equal(h.page.data.signupSubmitting, false);
-    assert.equal(h.notifications.at(-1).title, "报名成功");
+    assert.equal(h.page.data.receiptTitle, "报名成功");
     assert.equal(h.page.data.showSignupConfetti, true);
     h.finishCanvasQuery();
     assert.equal(h.animations.length, 1);
@@ -286,18 +293,12 @@ test("project members contain only that project's registrations, including peopl
   assert.equal(h.page.data.projectMembersContainerRendered, false);
 });
 
-test("project details follow the basic information, map and weather in the prototype", () => {
-  const anchors = ["basicInformation", "qaActivityLocationCard", "qaActivityWeatherCard", "optionalProjects"];
-  const positions = anchors.map(anchor => wxml.indexOf(`id="${anchor}"`));
-  assert.ok(positions.every(position => position >= 0), "each section has a real scroll or validation target");
-  assert.deepEqual([...positions].sort((a, b) => a - b), positions);
-  assert.doesNotMatch(wxml, /project-tabs|project-tab|selectDetailSection|scroll-into-view/);
-  assert.match(wxml, /class="detail-panel">\s*<view id="basicInformation"/);
-});
-
-test("project signup uses the prototype's title and empty versus selected confirmation copy", () => {
-  assert.match(wxml, /选择报名子项目/);
-  assert.match(wxml, /请选择报名的子项目/);
-  assert.match(wxml, /确定报名/);
-  assert.doesNotMatch(wxml, /已选\s*\{\{signupSelection\.length\}\}\s*项/);
+test("D2 puts projects before the guest list and the location and weather after both", () => {
+  const front = fs.readFileSync(path.join(pageDirectory, "../../templates/invitation.wxml"), "utf8");
+  const body = fs.readFileSync(path.join(pageDirectory, "body.wxml"), "utf8");
+  assert.match(front, /inv-calendar[\s\S]*inv-message[\s\S]*optionalProjects[\s\S]*inv-members/);
+  assert.match(body, /invite-front[\s\S]*location.wxml/);
+  assert.match(wxml, /选择报名项目/);
+  assert.match(wxml, /已选 {{signupSelection.length}} 项，占用 1 个活动名额/);
+  assert.match(wxml, /!signupSelection.length && signupOptions.length > 0/);
 });

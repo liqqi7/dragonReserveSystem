@@ -38,7 +38,10 @@
         <template is="memory-portrait-seek" data="{{progress,seeking,progressVisible,seekCurrentLabel,seekDurationLabel}}" />
       </view>
       <view wx:if="{{admin}}" class="viewer-footer" style="bottom:{{bottom + 30.76923}}rpx;">
-        <view wx:if="{{memory.status === 'pending'}}" class="memory-actions"><button class="viewer-reject" data-action="reject" bindtap="askReview" disabled="{{busy || !active}}">不通过</button><button class="viewer-approve" bindtap="approve" disabled="{{busy || !active}}">通过</button></view>
+        <view wx:if="{{memory.status === 'pending'}}" class="memory-actions">
+          <button wx:if="{{!memory.batchReview}}" class="viewer-reject" data-action="reject" bindtap="askReview" disabled="{{busy || !active}}">不通过</button>
+          <button class="viewer-approve" bindtap="approve" disabled="{{busy || !active}}">{{memory.batchReview ? '选择发布内容' : '通过'}}</button>
+        </view>
         <button wx:elif="{{memory.status === 'published'}}" class="memory-danger" data-action="offline" bindtap="askReview" disabled="{{busy || !active}}">下架</button>
         <button wx:elif="{{memory.status === 'offline'}}" class="primary" data-action="republish" bindtap="askReview" disabled="{{busy || !active}}">重新上架</button>
         <button wx:elif="{{memory.status === 'failed'}}" class="primary" data-action="retry" bindtap="askReview" disabled="{{busy || !active}}">重新压缩</button>

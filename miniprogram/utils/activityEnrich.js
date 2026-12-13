@@ -65,6 +65,13 @@ function adaptActivity(item) {
   const rawCover = item.activity_cover && typeof item.activity_cover === "object" ? item.activity_cover : null;
   return {
     _id: String(item.id),
+    host: item.host ? { name: item.host.name, avatarUrl: normalizeAvatarUrl(item.host.avatar_url) } : null,
+    poll: item.poll || null,
+    announcement: item.announcement || null,
+    signupNotes: item.signup_notes || {},
+    waitCount: item.waitlist_count || 0,
+    waitPosition: item.waitlist_position || 0,
+    checkinRadius: item.checkin_radius_meters || 1000,
     createdBy: item.created_by != null ? String(item.created_by) : "",
     date: startTime.split(" ")[0] || "",
     name: item.name,

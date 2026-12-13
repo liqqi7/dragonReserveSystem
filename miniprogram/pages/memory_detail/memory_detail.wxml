@@ -37,7 +37,7 @@
       <view class="memory-sheet-drag" bindtap="closeSelection"><view /></view><view class="memory-sheet-title"><text>选择发布内容 · {{selected.length}} 项</text></view>
       <scroll-view type="list" scroll-y class="memory-sheet-body">
         <text wx:if="{{memory.location_name}}" class="review-status">位置 · {{memory.location_name}}</text>
-        <view class="review-thumbnails"><button size="mini" wx:for="{{memory.media}}" wx:key="id" class="review-thumb {{item.selected ? 'review-thumb--selected' : ''}} {{busy || !item.selectable ? 'review-thumb--disabled' : ''}}" data-id="{{item.id}}" bindtap="selectMedia" disabled="{{busy || !item.selectable}}" aria-label="选择第 {{index + 1}} 项"><image src="{{imageSources[item.thumbnail_url] || ''}}" mode="aspectFill" /><text>{{index + 1}}</text></button></view>
+        <view class="review-thumbnails"><button size="mini" wx:for="{{memory.media}}" wx:key="id" class="review-thumb {{item.selected ? 'review-thumb--selected' : ''}} {{busy || !item.selectable ? 'review-thumb--disabled' : ''}}" data-id="{{item.id}}" bindtap="selectMedia" disabled="{{busy || !item.selectable}}" aria-label="选择第 {{index + 1}} 项"><image src="{{imageSources[item.thumbnail_url] || item.thumbnail_url || ''}}" mode="aspectFill" /><text>{{index + 1}}</text></button></view>
         <view wx:for="{{memory.media}}" wx:key="id" class="review-status"><text>{{index + 1}} · {{item.stateLabel || item.state}}</text></view>
         <checkbox-group bindchange="reviewed"><label class="review-ack"><checkbox value="reviewed" checked="{{reviewed}}" color="#FF9800" /><text>已审核文字、所选图片及视频的完整画面和声音</text></label></checkbox-group>
       </scroll-view>

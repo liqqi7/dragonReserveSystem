@@ -33,6 +33,8 @@ class ActivitySubItemResponse(BaseModel):
     name: str
     max_participants: int
     current_participants: int = 0
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
     signed_up: bool = False
     sort_order: int = 0
 
@@ -45,6 +47,8 @@ class ActivitySubItemInput(BaseModel):
     def trim_name(cls, value):
         return _validate_required_text(value, "name")
 
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
     id: Optional[int] = Field(default=None, gt=0)
     name: str = Field(min_length=1, max_length=MAX_SUBITEM_NAME_LENGTH)
     max_participants: int = Field(ge=1, le=999)
@@ -92,7 +96,7 @@ class ActivityWeatherResponse(BaseModel):
 
 
 class ActivitySignupRequest(BaseModel):
-    """Signup payload from the client."""
+    note: str = Field(default="", max_length=200)
 
     sub_item_ids: list[int] = Field(default_factory=list)
 

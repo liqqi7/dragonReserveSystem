@@ -332,12 +332,12 @@ test("swipe geometry matches the prototype single-delete state", () => {
   assert.match(wxml, /bindtouchend="endSwipe"/);
   assert.match(wxml, /wx:if="{{items\.length > 2}}" class="delete"/);
   assert.match(wxml, /translate3d\(\{\{rowStates\[index\]\.offsetX \|\| 0\}\}rpx,0,0\)/);
-  assert.match(wxss, /\.delete \{[^}]*width:130\.77rpx;[^}]*height:107\.69rpx;[^}]*border-radius:30\.77rpx;[^}]*background:#FFF5F5;/);
+  assert.match(wxss, /\.delete \{[^}]*width:130\.77rpx;[^}]*height:196\.15rpx;[^}]*border-radius:30\.77rpx;[^}]*background:#FFF5F5;/);
   assert.match(wxss, /\.project-row \{[^}]*transition:transform 180ms ease-out;/);
 });
 
 test("stepper spacing, prototype SVG icons, and dashed add button match the expanded prototype", () => {
-  assert.match(wxss, /\.project-row \{[^}]*padding:0 38\.46rpx;/);
+  assert.match(wxss, /\.project-row \{[^}]*padding:0 23\.08rpx;/);
   assert.match(wxss, /\.stepper \{[^}]*gap:15\.38rpx;/);
   assert.match(wxss, /\.count \{[^}]*width:76\.92rpx;[^}]*font-size:26\.92rpx;[^}]*font-weight:600;/);
   assert.match(wxss, /\.step-icon \{[^}]*width:26\.92rpx;[^}]*height:26\.92rpx;/);
@@ -395,7 +395,7 @@ test("insert and removal animations move surrounding layout without leaking dele
   assert.match(wxss, /\.subitems-content--entering \{[^}]*animation-name:subitems-content-enter;[^}]*animation-duration:360ms;[^}]*animation-timing-function:cubic-bezier\(0\.42,0,0\.58,1\);[^}]*animation-fill-mode:forwards;/);
   assert.match(wxss, /\.item-wrap--inserting \{[^}]*height:0;[^}]*margin-top:0;[^}]*pointer-events:none;[^}]*transition:height 240ms[^}]*margin-top 240ms/);
   assert.match(wxss, /\.item-wrap--inserting \.item-visual \{ opacity:0; transition:opacity 240ms ease-out; \}/);
-  assert.match(wxss, /\.item-wrap--inserting\.item-wrap--insert-visible \{ height:107\.69rpx; margin-top:15\.38rpx; \}/);
+  assert.match(wxss, /\.item-wrap--inserting\.item-wrap--insert-visible \{ height:196\.15rpx; margin-top:15\.38rpx; \}/);
   assert.match(wxss, /\.item-wrap--inserting\.item-wrap--insert-visible \.item-visual \{ opacity:1; \}/);
   assert.doesNotMatch(wxss, /\.item-wrap--inserting \{[^}]*overflow:visible;/);
   assert.match(wxss, /\.add \{[^}]*position:relative;[^}]*height:107\.69rpx;/);
@@ -407,12 +407,3 @@ test("closed switch matches the prototype track and thumb geometry", () => {
   assert.match(wxss, /\.prototype-switch \{[^}]*width:84\.62rpx;[^}]*height:46\.15rpx;[^}]*border-radius:23\.08rpx;[^}]*background:#E5E7EB;/);
   assert.match(wxss, /\.prototype-switch-thumb \{[^}]*left:3\.85rpx;[^}]*top:3\.85rpx;[^}]*width:38\.46rpx;[^}]*height:38\.46rpx;[^}]*border-radius:19\.23rpx;[^}]*background:#FFFFFF;[^}]*box-shadow:0 1\.92rpx 5\.77rpx rgba\(0,0,0,0\.15\);[^}]*transition:left 150ms ease-out;/);
 });
-
-
-
-
-
-
-
-
-

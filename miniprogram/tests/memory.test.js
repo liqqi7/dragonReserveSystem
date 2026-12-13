@@ -217,10 +217,10 @@ test("viewer preloads a video arriving on the next queue page and retains comple
 
 test("submission upload label matches the prototype without a swipe hint", () => {
   const markup = source("pages/memory_create/memory_create.wxml");
-  assert.match(markup, /<text class="subtitle">整点有意思的东西上来<\/text>/);
+  assert.match(markup, /<text class="subtitle">照片和视频将先交给管理员审核<\/text>/);
   assert.doesNotMatch(markup, /这不是网盘/);
   assert.doesNotMatch(markup, /好记忆值得被官方收藏/);
-  assert.match(markup, /<view class="label memory-label upload-label"><text>上传内容<\/text><text class="upload-subtitle /);
+  assert.match(markup, /<view class="label memory-label upload-label"><text>照片与视频<\/text><text class="upload-subtitle /);
   assert.doesNotMatch(markup, /服务器确认中|准备提交|提交中|uploadLabel|confirming/);
   assert.doesNotMatch(markup, /左右滑动|upload-hint/);
   assert.doesNotMatch(source("pages/memory_create/memory_create.wxss"), /\.upload-hint\b/);
@@ -3938,7 +3938,7 @@ test("submission reuses activity form controls and matches the saved Pencil meas
   );
   assert.match(
     styles,
-    /\.memory-intro\s*\{[^}]*gap:\s*23\.08rpx;[^}]*margin-bottom:\s*116\.53846rpx;/s,
+    /\.memory-intro\s*\{[^}]*gap:\s*23\.08rpx;[^}]*margin-bottom:\s*42rpx;/s,
   );
   assert.match(
     styles,
@@ -5123,4 +5123,43 @@ test("restoring and switching portraits returns to uncropped fit instead of fill
   assert.ok(instance.data.photoWidth < 390 && instance.data.photoLeft > 0);
   assert.equal(instance._scale.value, 1);
   assert.equal(instance.data.zoomed, false);
+});
+
+test("batch review opens all pending siblings, requires acknowledgement and publishes only checked IDs", async () => {
+  const api = service();
+  const submission = {id: 7, status: "pending", revision: 4, media: [20, 21, 22, 23].map(id =>
+    ({id, kind: "image", state: "ready", publication_status: id === 23 ? "excluded" : "unreviewed"}))};
+  api.list = async () => ({items: [{...submission, media: submission.media.slice(0, 3)}]});
+  api.detail = async () => structuredClone(submission);
+  let route, sent, confirmation, returned = false;
+  api.send = async (path, method, body) => {sent = {path, method, body};};
+  const list = page("memory_review", api, {navigateTo({url}) {route = url;}}).instance;
+  await list.load(true);
+  assert.equal(list.data.items[1].canBatch, true);
+  const tap = dataset => ({currentTarget: {dataset}});
+  list.open(tap({id: 21, batch: true}));
+  const p = page("memory_detail", api, {navigateBack() {returned = true;}}).instance;
+  p.onLoad(Object.fromEntries(new URLSearchParams(route.split("?")[1])));
+  await p.load();
+  assert.equal(p.data.current.id, 21);
+  assert.equal(p.data.viewerInfo[1].batchReview, true);
+  assert.deepEqual(Array.from(p.data.viewerMedia, x => x.id), [20, 21, 22]);
+  p.selectComponent = () => ({open(o) {confirmation = o;}});
+  p.approve();
+  assert.equal(p.data.selectionOpen, true);
+  p.selectMedia(tap({id: 20}));
+  p.reviewed({detail: {value: ["reviewed"]}});
+  p.selectMedia(tap({id: 22}));
+  p.askReview(tap({action: "publish"}));
+  assert.equal(confirmation, undefined);
+  assert.equal(sent, undefined);
+  p.reviewed({detail: {value: ["reviewed"]}});
+  p.askReview(tap({action: "publish"}));
+  assert.match(confirmation.message, /2 项/);
+  await p.confirmReview();
+  assert.equal(sent.path, "/admin/memories/7/review");
+  assert.equal(sent.body.individual, false);
+  assert.equal(sent.body.expected_revision, 4);
+  assert.deepEqual(Array.from(sent.body.selected_media_ids), [20, 22]);
+  assert.equal(returned, true);
 });

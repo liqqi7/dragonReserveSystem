@@ -45,6 +45,7 @@ Component({
   },
 
   data: {
+    editingCount: -1, countText: "",
     rowStates: [],
     insertingIndex: -1,
     insertVisible: false,
@@ -95,7 +96,11 @@ Component({
           ? { ...prior, key }
           : { key, offsetX: 0 };
       });
-      const patch = { rowStates: next };
+      const label = value => value && String(value).slice(5, 16).replace("T", " ");
+      const patch = {
+        rowStates: next,
+        clocks: list.map(item => ({ start: label(item.start_time) || "随活动开始", end: label(item.end_time) || "随活动结束" }))
+      };
       if (removalCommitted) {
         patch.removingIndex = -1;
         patch.removalPhase = "";
@@ -209,6 +214,28 @@ Component({
       const index = Number(e.currentTarget.dataset.index);
       const items = this.properties.items.map(item => ({ ...item }));
       items[index].name = e.detail.value;
+      this.emit(items);
+    },
+
+    clock(e) {
+      this.triggerEvent("clock", e.currentTarget.dataset);
+    },
+
+    countInput(e) {
+      this.setData({ editingCount: Number(e.currentTarget.dataset.index), countText: e.detail.value });
+    },
+
+    commitCount(e) {
+      const { editingCount: index, countText } = this.data;
+      if (index < 0 || (e && Number(e.currentTarget.dataset.index) !== index)) return;
+      this.setData({ editingCount: -1, countText: "" });
+      const items = this.properties.items.slice();
+      const item = items[index];
+      if (!item || !/^\d{1,3}$/.test(countText)) return;
+      const capacity = clamp(Number(countText), Math.max(1, Number(item.current_participants) || 0),
+        getQuota(this.properties.maxParticipants));
+      if (capacity === item.max_participants) return;
+      items[index] = { ...item, max_participants: capacity, followsActivityCapacity: false };
       this.emit(items);
     },
 
@@ -376,9 +403,3 @@ if (typeof module !== "undefined") {
     canRemoveSubitem
   };
 }
-
-
-
-
-
-

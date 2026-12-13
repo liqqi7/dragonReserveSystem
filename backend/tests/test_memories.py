@@ -1015,3 +1015,29 @@ def test_real_standard_video_compression(tmp_path, size, fps, audio):
     assert result.total_bytes > 0
     with Image.open(result.thumbnail) as thumb:
         assert thumb.format == "JPEG"
+
+
+def test_activity_album_only_returns_published_media_from_this_activity(
+        client, user_headers, admin_headers, db_session, sample_activity):
+    memory, items = prepared(client, user_headers, db_session, count=2)
+    memory.activity_id = sample_activity.id
+    db_session.commit()
+    url = "/api/v1/memories?individual=true&activity_id="
+    assert client.get(url + str(sample_activity.id)).json()["items"] == []
+    assert individual_action(client, admin_headers, memory, items[0], "publish").status_code == 200
+    listed = client.get(url + str(sample_activity.id)).json()["items"]
+    assert [media["id"] for row in listed for media in row["media"]] == [items[0].id]
+    assert client.get(url + str(sample_activity.id + 1)).json()["items"] == []
+
+
+def test_review_two_of_three_only_exposes_selected_files(client, user_headers, admin_headers, db_session):
+    memory, items = prepared(client, user_headers, db_session, 3)
+    selected = [items[0].id, items[2].id]
+    result = client.post(f"/api/v1/admin/memories/{memory.id}/review", headers=admin_headers, json={
+        "action": "publish", "expected_revision": memory.revision, "selected_media_ids": selected,
+        "manually_reviewed": True, "individual": False,
+    })
+    assert result.status_code == 200, result.text
+    public = client.get(f"/api/v1/memories/{memory.id}").json()
+    assert [item["id"] for item in public["media"]] == selected
+    assert client.get(f"/api/v1/memory-media/{items[1].id}").status_code == 404

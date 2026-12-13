@@ -84,6 +84,8 @@ Page({
   onLoad(options) {
     this._id = Number(options.id);
     this._admin = options.admin === "1";
+    this._batchReview = this._admin && options.batch === "1";
+    this._batchFocus = this._batchReview ? Number(options.focus_id) : null;
     this._mediaId = this._admin ? Number(options.media_id) || null : null;
     this._initialMediaId = !this._admin ? Number(options.media_id) || null : null;
     // Shared links have no opener; the channel is only an optional thumbnail handoff.
@@ -311,6 +313,9 @@ Page({
     try {
       const submission = await memory.detail(this._id, this._admin);
       if (this._unloaded || generation !== this._generation) return;
+      if (this._batchReview && (submission.status !== "pending" || this._mediaId)) {
+        throw new Error("投稿状态已变化，请返回审核列表刷新");
+      }
       if (this._mediaId) {
         const item = submission.media.find((item) => item.id === this._mediaId);
         if (!item || item.state === "cleaned" || item.state === "removed")
@@ -320,8 +325,16 @@ Page({
         submission.status = memory.mediaReviewStatus(item, submission.status);
       }
       let result = memory.presentation(submission);
+      if (this._batchReview) {
+        result.media = result.media.filter(item => item.selectable);
+        if (!result.media.length) throw new Error("暂无可发布的素材，请返回审核列表刷新");
+      }
       let viewerMedia = result.media;
       let index = Math.min(this.data.index, Math.max(0, viewerMedia.length - 1));
+      if (this._batchFocus) {
+        index = Math.max(0, viewerMedia.findIndex(item => item.id === this._batchFocus));
+        this._batchFocus = null;
+      }
       if (warm) {
         index = viewerMedia.findIndex(item => item.id === this.data.current?.id);
         if (index < 0) throw Object.assign(new Error("这份内容已不可用或已下架"), {statusCode: 404});
@@ -379,7 +392,8 @@ Page({
         {
           memory: result,
           viewerMedia,
-          viewerInfo: this._reviewQueue ? this._reviewQueue.map(slideInfo) : viewerMedia.map(() => slideInfo(result)),
+          viewerInfo: this._reviewQueue ? this._reviewQueue.map(slideInfo)
+            : viewerMedia.map(() => ({...slideInfo(result), batchReview: this._batchReview})),
           index,
           selected,
           reviewed: !!unchanged && reviewed,
@@ -1404,6 +1418,10 @@ Page({
       getApp().globalData.memoryVersion =
         (getApp().globalData.memoryVersion || 0) + 1;
       wx.showToast({ title: "已处理", icon: "success" });
+      if (this._batchReview) {
+        wx.navigateBack();
+        return;
+      }
       if (action === "publish" || action === "reject") {
         // Our review changes publication metadata, not already decoded media bytes.
         this._retainReviewFiles = !!this._reviewQueue;

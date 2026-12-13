@@ -66,45 +66,28 @@ test("dialog message alignment is opt-in and resets for other confirmations", ()
   assert.match(source("components/create-access-dialog/index.wxss"), /\.create-access-dialog-message--left\s*\{\s*text-align:\s*left;/);
 });
 
-test("exit confirmation reuses the danger dialog and only removes the intended signup", () => {
-  let definition;
-  let nativeCalls = 0;
-  vm.runInNewContext(source("pages/activity_detail/activity_detail.js"), {
-    getApp: () => ({ globalData: {} }),
-    Page: (value) => { definition = value; },
-    require: () => ({}),
-    wx: { getStorageSync: () => "", showModal: () => { nativeCalls += 1; } }
-  });
-  const opened = [];
+test("D2 confirms once and cannot remove a signup from a different activity", async () => {
   const removed = [];
-  const activity = { _id: "a-1", hasSignedUp: true, hasCheckedIn: false };
+  const module = {};
+  vm.runInNewContext(source("pages/activity_detail/inviteActions.js"), {
+    module, require: key => key.endsWith("services/activity")
+      ? { removeParticipant: async (id, person) => removed.push([id, person]) } : {}
+  });
   const page = {
-    ...definition,
-    data: { ...definition.data, activity, myUserId: "u-1", participantDrawerList: [
-      { id: "p-1", userId: "u-1", name: "我" }
-    ] },
-    selectComponent: () => ({ open: (options) => opened.push(options) }),
-    doRemoveParticipant: (...args) => removed.push(args)
+    ...module.exports,
+    data: { activity: { _id: "a-1" } },
+    setData(patch) { Object.assign(this.data, patch); },
+    refreshDetail: async () => {}
   };
-  page.onTapCancelSignup();
-  assert.equal(opened[0].variant, "danger");
-  assert.equal(opened[0].title, "确定退出活动？");
-  assert.equal(opened[0].message, "退出后将无法继续参与本次活动");
-  assert.equal(opened[0].confirmText, "确定退出");
-  assert.equal(opened[0].confirmBehavior, "emit");
-  assert.equal(nativeCalls, 0);
-  assert.equal(removed.length, 0, "opening the dialog must not remove the signup");
-  page.confirmExitActivity();
+  page.ask("exit", { id: "p-1" });
+  assert.equal(page.data.sheet, "confirm");
+  assert.deepEqual(removed, []);
+  await Promise.all([page.answer(), page.answer()]);
+  assert.deepEqual(removed, [["a-1", "p-1"]]);
+  page.ask("exit", { id: "p-1" });
+  page.data.activity = { _id: "a-2" };
+  await page.answer();
   assert.equal(removed.length, 1);
-  assert.equal(removed[0][0], "p-1");
-  assert.equal(removed[0][3], true);
-  page.confirmExitActivity();
-  assert.equal(removed.length, 1, "duplicate confirm must not remove twice");
-  page.removeParticipant({ detail: { id: "p-1", name: "我", self: true } });
-  assert.equal(opened.length, 2, "the participant drawer uses the same confirmation");
-  page.data.activity = { ...activity, _id: "a-2" };
-  page.confirmExitActivity();
-  assert.equal(removed.length, 1, "stale confirmation cannot remove a signup from another activity");
 });
 
 test("prototype dialog style and empty-avatar placeholder match their canvas geometry", () => {
@@ -117,7 +100,7 @@ test("prototype dialog style and empty-avatar placeholder match their canvas geo
   assert.match(styles, /\.create-access-dialog-overlay--prototype\s*\{\s*background:\s*rgba\(0, 0, 0, 0\.5\)/);
   assert.match(styles, /\.create-access-dialog-button--danger\s*\{\s*background:\s*#ef4444/);
   assert.match(styles, /\.create-access-dialog\s*\{[^}]*width:\s*576\.92308rpx;[^}]*padding:\s*38\.46154rpx;/s);
-  assert.match(detailMarkup, /id="exit-activity-dialog" bind:confirm="confirmExitActivity"/);
+  assert.match(detailMarkup, /sheets.wxml/);
   const profileMarkup = source("pages/profile/profile.wxml");
   const profileStyles = source("pages/profile/profile.wxss");
   const profileConfig = JSON.parse(source("pages/profile/profile.json"));
@@ -127,9 +110,9 @@ test("prototype dialog style and empty-avatar placeholder match their canvas geo
   const profileDialogStyles = stylesSource("components/profile-editor-dialog/index.wxss");
   const avatarIcon = source("images/icon-avatar-user-round.svg");
   assert.equal(profileConfig.usingComponents["profile-editor-dialog"], "../../components/profile-editor-dialog/index");
-  assert.equal(detailConfig.usingComponents["profile-editor-dialog"], "../../components/profile-editor-dialog/index");
+  assert.equal(detailConfig.usingComponents["invite-sheet"], "../../components/invite-sheet/index");
   assert.match(profileMarkup, /<profile-editor-dialog[\s\S]*visible="\{\{showEditModal\}\}"[\s\S]*avatar-url="\{\{editAvatarUrl\}\}"[\s\S]*nickname="\{\{editNickname\}\}"[\s\S]*bind:chooseavatar="onChooseAvatar"[\s\S]*bind:nicknameinput="onInputNickname"[\s\S]*bind:save="saveProfile"/);
-  assert.match(detailMarkup, /<profile-editor-dialog[\s\S]*visible="\{\{showSignupProfileModal\}\}"[\s\S]*avatar-url="\{\{signupProfileAvatarUrl\}\}"[\s\S]*nickname="\{\{signupProfileNickname\}\}"[\s\S]*save-disabled="\{\{!signupProfileCanSubmit\}\}"[\s\S]*z-index="1300"[\s\S]*bind:chooseavatar="onSignupProfileChooseAvatar"[\s\S]*bind:nicknameinput="onSignupProfileNicknameInput"[\s\S]*bind:save="saveSignupProfile"/);
+  assert.match(detailMarkup, /showSignupProfileModal[\s\S]*onSignupProfileChooseAvatar[\s\S]*onSignupProfileNicknameInput[\s\S]*saveSignupProfile/);
   assert.match(profileDialogLogic, /hint:\s*\{\s*type:\s*String,\s*value:\s*"以下内容将公开展示，上传即视为同意"/);
   assert.match(profileDialog, /bindtap="close"/);
   assert.match(profileDialog, /bindtap="chooseAvatar"/);

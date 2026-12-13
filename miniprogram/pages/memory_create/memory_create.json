@@ -1,1 +1,10 @@
-{"renderer":"skyline","componentFramework":"glass-easel","navigationStyle":"custom","disableScroll":true,"usingComponents":{"create-access-dialog":"../../components/create-access-dialog/index"}}
+{
+  "renderer": "skyline",
+  "componentFramework": "glass-easel",
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "create-access-dialog": "../../components/create-access-dialog/index",
+    "invite-sheet": "../../components/invite-sheet/index"
+  }
+}

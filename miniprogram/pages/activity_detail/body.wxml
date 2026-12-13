@@ -1,0 +1,61 @@
+<import src="../../templates/invitation.wxml"/>
+<template is="invite-cover" data="{{invite}}"/>
+<block wx:if="{{!albumOpen}}"><template is="invite-front" data="{{invite}}"/></block>
+<view class="inv-more-content">
+  <block wx:if="{{invite.cancelled}}">
+    <view class="glass d-confirm"><text class="inv-strong">{{invite.date}} · {{invite.place}}</text><text class="inv-note">{{activity.status === '已流局' ? '开始时报名人数不足 3 人，本次活动流局。' : '发起人已取消本场活动。'}}</text></view>
+  </block>
+  <block wx:elif="{{invite.ended}}">
+    <view wx:if="{{albumOpen}}" class="album-heading"><text class="inv-section-title">{{invite.name}}</text><text class="inv-note">{{invite.date}} · {{album.length}} 个瞬间</text></view>
+    <block wx:else>
+      <text class="inv-body center">{{invite.date}} · {{invite.place}}</text>
+      <view class="glass inv-row inv-block" bindtap="openParticipantsDrawer">
+        <view class="stat"><text class="inv-section-title">{{invite.count}}</text><text class="inv-small">报名人数</text></view>
+        <view class="stat"><text class="inv-section-title">{{activity.checkinCount}}</text><text class="inv-small">到场人数</text></view>
+        <view class="stat"><text class="inv-section-title">{{invite.attendance}}%</text><text class="inv-small">到场率</text></view>
+      </view>
+    </block>
+    <view class="inv-row inv-section"><text class="inv-section-title">活动记忆</text><text wx:if="{{!albumOpen && album.length}}" class="inv-body" bindtap="openAlbum">查看全部 ›</text></view>
+    <view wx:if="{{album.length}}" class="inv-grid">
+      <block wx:for="{{album}}" wx:key="id">
+        <view wx:if="{{albumOpen || index < 3}}" class="moment {{!index && albumOpen ? 'moment-large' : ''}}" data-index="{{index}}" bindtap="openMoment">
+          <image src="{{item.thumbnail_url || item.url}}" mode="aspectFill" class="moment-media"/>
+          <text class="moment-caption" overflow="ellipsis" max-lines="1">{{item.kind === 'video' ? '▶ ' : ''}}{{item.author}}</text>
+        </view>
+      </block>
+    </view>
+    <text wx:if="{{albumError}}" class="inv-note" bindtap="retryAlbum">加载失败，点击重试</text>
+    <text wx:elif="{{albumBusy}}" class="inv-note">正在加载活动记忆…</text>
+    <text wx:elif="{{!album.length}}" class="inv-note">还没有活动记忆，分享第一个瞬间吧。</text>
+    <text wx:elif="{{albumOpen && albumCursor}}" bindtap="moreAlbum" class="inv-note">查看更多</text>
+    <text wx:elif="{{!albumOpen}}" class="inv-note" bindtap="openAlbum">已分享 {{album.length}}{{albumCursor ? '+' : ''}} 个瞬间</text>
+    <view wx:if="{{!albumOpen && isAdmin}}" class="glass inv-block inv-center inv-row" bindtap="openManage"><text>活动管理</text></view>
+    <view wx:if="{{!albumOpen && canManageActivity}}" class="glass inv-block inv-center inv-row" bindtap="postMoment"><text>投稿活动记忆</text></view>
+  </block>
+  <block wx:else>
+    <view wx:if="{{invite.upcoming && activity.waitPosition}}" class="glass inv-block inv-row" bindtap="showQueue">
+      <text class="inv-strong">{{invite.ready && !invite.paused ? '已轮到你，请确认报名' : '候补第 ' + activity.waitPosition + ' 位'}}</text><text class="inv-body">查看候补 ›</text>
+    </view>
+    <view wx:if="{{activity.hasSignedUp}}" class="glass inv-block inv-row">
+      <view class="inv-grow"><text class="inv-strong">{{activity.hasCheckedIn ? '已签到' : '我的报名'}}</text><text class="inv-body">{{invite.joined || '已报名'}}</text><text wx:if="{{invite.note}}" class="inv-small">{{invite.note}}</text></view>
+      <text wx:if="{{invite.canChange}}" class="inv-cream inv-body" bindtap="changeSignup">修改 ›</text>
+    </view>
+    <view wx:if="{{activity.announcement}}" class="glass inv-block">
+      <text class="inv-small inv-cream">发起人公告</text><text class="inv-strong">{{activity.announcement.title}}</text><text class="inv-note">{{activity.announcement.body}}</text>
+    </view>
+  </block>
+  <view wx:if="{{invite.poll && !albumOpen}}" class="glass inv-block">
+    <view class="inv-row"><text class="inv-strong">活动投票</text><text class="inv-small">{{invite.poll.total}} 人已投</text></view>
+    <text class="inv-note">{{invite.poll.question}}</text>
+    <view wx:for="{{invite.poll.results}}" wx:key="label" class="glass inv-block {{voteIndex === index || invite.poll.choice === index ? 'inv-joined' : ''}}" data-index="{{index}}" bindtap="selectVote">
+      <view class="inv-row"><text class="inv-grow inv-body">{{invite.poll.choice === index || voteIndex === index ? '✓ ' : ''}}{{item.label}}</text><text wx:if="{{invite.poll.closed || invite.poll.voted || canManageActivity}}" class="inv-small">{{item.votes}} 票</text></view>
+      <view wx:if="{{invite.poll.closed || invite.poll.voted || canManageActivity}}" class="inv-track"><view class="inv-fill" style="width:{{item.percent}}%;"></view></view>
+    </view>
+    <text class="inv-note">{{invite.poll.closed ? '投票已截止' : (invite.poll.voted ? '已投票' : '单选 · ' + invite.poll.deadlineLabel + ' 截止')}}</text>
+    <view wx:if="{{!invite.poll.closed && !invite.poll.voted && activity.hasSignedUp}}" class="inv-row inv-block"><view class="inv-button" bindtap="submitVote"><text>提交</text></view></view>
+    <text wx:elif="{{!invite.poll.closed && !activity.hasSignedUp}}" class="inv-small">限已报名成员参与</text>
+  </view>
+  <view wx:if="{{!invite.cancelled && !invite.ended}}" class="inv-block">
+    <include src="./location.wxml"/>
+  </view>
+</view>

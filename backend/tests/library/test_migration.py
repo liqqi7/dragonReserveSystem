@@ -24,7 +24,7 @@ def test_upgrade_preserves_main_data_and_downgrade_is_scoped(tmp_path, monkeypat
     engine = create_engine(url)
     metadata = MetaData()
     for table in Base.metadata.sorted_tables:
-        if table.name not in TABLES and table.name not in MEMORY_TABLES:
+        if table.name not in TABLES and table.name not in MEMORY_TABLES | {"activity_waiters", "activity_drafts"}:
             table.to_metadata(metadata)
     metadata.create_all(engine)
     main_names = set(inspect(engine).get_table_names())
@@ -37,7 +37,7 @@ def test_upgrade_preserves_main_data_and_downgrade_is_scoped(tmp_path, monkeypat
     config = Config()
     config.set_main_option('sqlalchemy.url', url)
     config.set_main_option('script_location', str(root / 'alembic'))
-    assert set(ScriptDirectory.from_config(config).get_heads()) == {'20261027_0026'}
+    assert set(ScriptDirectory.from_config(config).get_heads()) == {'20261212_0027'}
     command.stamp(config, '20260924_0020')
     command.upgrade(config, '20261007_0021')
     # The 0021 step creates only the six library tables; plays arrive at head.
@@ -66,12 +66,19 @@ def test_upgrade_both_branches_to_single_head_preserves_data(tmp_path, monkeypat
     engine = create_engine(url)
     metadata = MetaData()
     for table in Base.metadata.sorted_tables:
-        if table.name not in TABLES and table.name not in MEMORY_TABLES:
+        if table.name not in TABLES and table.name not in MEMORY_TABLES | {"activity_waiters", "activity_drafts"}:
             table.to_metadata(metadata)
     metadata.create_all(engine)
     try:
         # Reconstruct the shared 0020 schema before either branch was applied.
         with engine.begin() as conn:
+            for table, columns in {
+                'activities': ['announcement', 'poll'],
+                'activity_participants': ['signup_note', 'poll_choice'],
+                'activity_sub_items': ['start_time', 'end_time'],
+            }.items():
+                for column in columns:
+                    conn.exec_driver_sql(f'ALTER TABLE {table} DROP COLUMN {column}')
             conn.exec_driver_sql('DROP INDEX ix_activities_end_time')
             conn.exec_driver_sql('CREATE INDEX ix_users_wechat_openid ON users (wechat_openid)')
             for name, column_type in [('signup_deadline', 'DATETIME'), ('activity_type', 'VARCHAR(32)'),
@@ -115,8 +122,10 @@ def test_upgrade_both_branches_to_single_head_preserves_data(tmp_path, monkeypat
         assert 'ix_activities_end_time' in {index['name'] for index in inspector.get_indexes('activities')}
         assert 'ix_users_wechat_openid' not in {index['name'] for index in inspector.get_indexes('users')}
         with engine.connect() as conn:
-            assert set(conn.execute(text('SELECT version_num FROM alembic_version')).scalars().all()) == {'20261027_0026'}
+            assert set(conn.execute(text('SELECT version_num FROM alembic_version')).scalars().all()) == {'20261212_0027'}
             assert MEMORY_TABLES.issubset(inspector.get_table_names())
+            assert {'activity_waiters', 'activity_drafts'}.issubset(inspector.get_table_names())
+            assert conn.execute(text('SELECT poll FROM activities WHERE id=1')).scalar_one() is None
             expected_bytes = 1234 if starting_revision == '20261011_0024' else 0
             assert conn.execute(text('SELECT reserved_bytes FROM memory_capacity WHERE id=1')).scalar_one() == expected_bytes
             if starting_revision == '20261011_0024':
@@ -134,5 +143,9 @@ def test_upgrade_both_branches_to_single_head_preserves_data(tmp_path, monkeypat
                 assert conn.execute(text('SELECT default_rules FROM boardgames WHERE id=1')).scalar_one()
                 assert conn.execute(text('SELECT projection_warnings FROM boardgames WHERE id=1')).scalar_one() == '[]'
             assert conn.exec_driver_sql('PRAGMA foreign_key_check').all() == []
+        command.downgrade(config, '20261027_0026')
+        assert 'activity_waiters' not in inspect(engine).get_table_names()
+        with engine.connect() as conn:
+            assert conn.execute(text('SELECT name FROM activity_sub_items WHERE id=1')).scalar_one() == 'existing sub-item'
     finally:
         engine.dispose()

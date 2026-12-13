@@ -10,6 +10,8 @@ const {
 
 Component({
   options: {
+    // The embedded picker must size against the sheet viewport, not an empty host.
+    virtualHost: true,
     styleIsolation: "isolated"
   },
 

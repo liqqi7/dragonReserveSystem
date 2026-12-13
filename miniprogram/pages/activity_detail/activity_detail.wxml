@@ -92,191 +92,21 @@
   <view wx:if="{{activity || loadError}}" class="detail-content-layer {{activity && !detailContentVisible ? 'detail-content-layer--hidden' : 'detail-content-layer--visible'}}">
   <scroll-view type="list" scroll-y enhanced="{{true}}" bindscroll="onDetailScroll"
     scroll-top="{{detailScrollTop}}" scroll-with-animation="{{true}}"
-    class="main-scroll"
-    style="height: calc(100vh - {{bottomBarHeightRpx}}rpx)"
+    class="main-scroll" bindscrolltolower="onDetailEnd"
+    style="height: calc(100vh - {{bottomBarHeightRpx}}rpx);background-color:{{invite.base || '#FFFFFF'}};"
   >
-    <view class="detail-scroll-content {{activity.subItems.length ? 'detail-scroll-content--projects' : ''}}">
     <view wx:if="{{loadError}}" class="state-block state-block-full">
-      <text class="state-text">{{loadError}}</text>
-      <button class="retry-btn" bindtap="refreshDetail">重试</button>
+      <text class="state-text">{{loadError}}</text><button class="retry-btn" bindtap="refreshDetail"><text>重新加载</text></button>
     </view>
-
-    <block wx:elif="{{activity}}">
-      <view id="qaActivityDetailHero" class="immersive-hero">
-        <image
-          wx:if="{{activity.largeCardBgImageUrl}}"
-          class="hero-img"
-          src="{{activity.largeCardBgImageUrl}}"
-          mode="aspectFill"
-        />
-        <view wx:if="{{!activity.largeCardBgImageUrl}}" class="hero-placeholder"></view>
-        <view class="hero-shade"></view>
-
-        <view class="hero-copy">
-          <view class="hero-status-row">
-            <view class="status-pill {{detailStatusClass}}">{{activity.detailStatusTag}}</view>
-            <text class="hero-meta">{{heroMetaText}}</text>
-          </view>
-          <text class="hero-title">{{activityTitleText}}</text>
-          <view wx:if="{{activity.remark}}" class="hero-remark-row" bindtap="toggleRemark">
-            <view
-              class="hero-remark-viewport"
-              style="height: {{remarkViewportHeightPx > 0 ? remarkViewportHeightPx + 'px' : '38.46rpx'}};"
-            >
-              <text
-                wx:if="{{remarkExpanded}}"
-                class="hero-remark"
-              >{{activity.remark}}</text>
-              <text
-                wx:else
-                class="hero-remark"
-                overflow="ellipsis"
-                max-lines="1"
-              >{{activity.remark}}</text>
-            </view>
-            <view wx:if="{{remarkExpandable}}" class="remark-toggle">
-              <view class="remark-toggle-label">
-                <text class="remark-toggle-text {{remarkExpanded ? 'remark-toggle-text-out-up' : 'remark-toggle-text-active'}}">展开</text>
-                <text class="remark-toggle-text {{remarkExpanded ? 'remark-toggle-text-active' : 'remark-toggle-text-out-down'}}">收起</text>
-              </view>
-              <view class="remark-chevron-rotator" style="transform: rotate({{remarkToggleRotationDeg}}deg);">
-                <view class="remark-chevron"></view>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <!-- 测量节点必须放在 hero-copy 外，避免 Skyline 将隐藏节点计入纵向 gap。 -->
-        <view
-          wx:if="{{activity.remark}}"
-          class="hero-remark-full-measure"
-          style="width: {{remarkTextWidthPx}}px;"
-        ><text class="hero-remark">{{activity.remark}}</text></view>
-        <view wx:if="{{activity.remark}}" class="remark-toggle-measure">
-          <text class="remark-toggle-text">展开</text>
-          <view class="remark-chevron-rotator">
-            <view class="remark-chevron"></view>
-          </view>
-        </view>
-      </view>
-
-      <view id="qaActivityDetailContent" class="detail-panel">
-        <view id="basicInformation" class="basic-information">
-        <view class="section-title-row">
-          <text class="section-title">基本信息</text>
-        </view>
-        <view class="facts-row">
-          <view class="fact-item">
-            <text class="fact-label">日期</text>
-            <text class="fact-value">{{activityDateText}}</text>
-          </view>
-          <view class="fact-divider"></view>
-          <view class="fact-item fact-item-time">
-            <text class="fact-label">时间</text>
-            <text class="fact-value">{{activityTimeText}}</text>
-          </view>
-          <view class="fact-divider"></view>
-          <view class="fact-item fact-participants" bindtap="openParticipantsDrawer">
-            <text class="fact-label">报名人数</text>
-            <view class="fact-participant-value">
-              <text class="participant-current">{{participantCurrentText}}</text>
-              <text wx:if="{{participantHasLimit}}" class="participant-separator">/</text>
-              <text class="participant-limit">{{participantHasLimit ? participantMaxText + ' 人' : '人'}}</text>
-              <image class="fact-chevron" src="/images/activity-detail-chevron-right.svg" mode="aspectFit" />
-            </view>
-          </view>
-        </view>
-
-        <view id="qaActivityLocationCard" class="location-card">
-          <view class="map-preview">
-            <map
-              wx:if="{{locationMapAvailable}}"
-              id="qaActivityLocationMap"
-              class="location-map"
-              latitude="{{locationMapLatitude}}"
-              longitude="{{locationMapLongitude}}"
-              scale="10"
-              show-location="{{false}}"
-              enable-scroll="{{false}}"
-              enable-zoom="{{false}}"
-              enable-rotate="{{false}}"
-              enable-overlooking="{{false}}"
-              markers="{{locationMapMarkers}}"
-            />
-            <view wx:else class="map-empty">
-              <text class="map-empty-text">暂无地图信息</text>
-            </view>
-          </view>
-          <view class="location-meta">
-            <view class="location-copy">
-              <view class="location-name-row">
-                <text class="location-name">{{activity.locationName || '活动地点待定'}}</text>
-                <text wx:if="{{locationDistanceText}}" class="location-distance">{{locationDistanceText}}</text>
-              </view>
-              <text class="location-address">{{activity.locationAddress || '暂无详细地址'}}</text>
-            </view>
-            <view class="navigate-button" hover-class="navigate-button-hover" bindtap="openLocation">
-              <image class="navigate-icon" src="/images/icon-navigation.svg" mode="aspectFit" />
-              <text>导航</text>
-            </view>
-          </view>
-        </view>
-
-        <view id="qaActivityWeatherCard" class="weather-card">
-          <view wx:if="{{weather.loading}}" class="weather-unavailable">
-            <text class="weather-unavailable-message">天气加载中…</text>
-          </view>
-          <view wx:elif="{{weather.available}}" class="weather-content">
-            <view class="weather-summary">
-              <view class="weather-icon-wrap">
-                <image class="weather-icon" src="{{weather.icon}}" mode="aspectFit" />
-              </view>
-              <view class="weather-main-copy">
-                <text class="weather-temperature">{{weather.temperature}}</text>
-                <text class="weather-condition">{{weather.condition}}</text>
-              </view>
-            </view>
-            <view class="weather-divider"></view>
-            <view class="weather-metrics">
-              <view class="weather-metric">
-                <image class="weather-metric-icon" src="/images/weather-humidity.svg" mode="aspectFit" />
-                <text class="weather-metric-value weather-metric-value-humidity">{{weather.humidity}}</text>
-                <text class="weather-metric-label">空气湿度</text>
-              </view>
-              <view class="weather-metric">
-                <image class="weather-metric-icon" src="/images/weather-wind.svg" mode="aspectFit" />
-                <text class="weather-metric-value">{{weather.wind}}</text>
-                <text class="weather-metric-label">风向风速</text>
-              </view>
-              <view class="weather-metric">
-                <image class="weather-metric-icon" src="/images/weather-air-quality.svg" mode="aspectFit" />
-                <text class="weather-metric-value">{{weather.airQuality}}</text>
-                <text class="weather-metric-label">空气质量</text>
-              </view>
-            </view>
-          </view>
-          <view wx:else class="weather-unavailable">
-            <text class="weather-unavailable-message">{{weather.message}}</text>
-          </view>
-          <view wx:if="{{weather.available}}" class="weather-attribution"><text class="weather-attribution-text">{{weather.attribution}}</text></view>
-        </view>
-        </view>
-        <view wx:if="{{activity.subItems.length}}" id="optionalProjects" class="projects-section">
-          <view class="project-heading"><text class="project-title">子项目</text><text class="project-muted">共 {{activity.subItems.length}} 项</text></view>
-          <view wx:for="{{activity.subItems}}" wx:key="id" class="project-card" data-id="{{item.id}}" bindtap="openProjectMembers">
-            <text class="project-name" overflow="ellipsis" max-lines="1">{{item.name}}</text>
-            <view class="project-participants"><view class="project-count"><text>{{item.current_participants}}</text><text class="project-count-separator">/</text><text>{{item.max_participants}} 人</text></view><image class="fact-chevron" src="/images/activity-detail-chevron-right.svg" mode="aspectFit" /></view>
-          </view>
-        </view>
-      </view>
-    </block>
+    <view wx:elif="{{activity}}" class="inv-stage" style="background-image:{{invite.background}};">
+      <include src="./body.wxml"/>
     </view>
   </scroll-view>
 
   <view class="custom-navbar custom-navbar--fixed" style="padding-top: {{statusBarHeight}}px">
     <view class="navbar-inner">
       <view class="nav-back" hover-class="nav-back-hover" hover-stay-time="80" bindtap="onTapBack" aria-role="button" aria-label="返回">
-        <image class="nav-back-icon" src="{{darkNavigation ? '/images/activity-create-chevron-left.svg' : '/images/activity-detail-chevron-left.svg'}}" mode="aspectFit" />
+        <image class="nav-back-icon" src="/images/activity-detail-chevron-left.svg" mode="aspectFit" />
       </view>
     </view>
   </view>
@@ -288,82 +118,56 @@
     <text class="back-to-top-label">顶部</text>
   </button>
 
-  <view wx:if="{{activity}}" id="qaActivityDetailBottomBar" class="bottom-bar" style="padding-bottom: {{bottomBarSafeAreaRpx}}rpx">
-    <view class="bottom-inner">
-      <button
-        class="bottom-icon-button bottom-icon-button-share {{(!canManageActivity || (!isAdmin && activity.status === '已结束')) ? 'bottom-icon-button-wide' : ''}}"
-        open-type="share"
-        hover-class="bottom-button-hover"
-      >
-        <image class="bottom-button-icon" src="/images/icon-share.svg" mode="aspectFit" />
-      </button>
-      <button
-        wx:if="{{canManageActivity && (isAdmin || activity.status !== '已结束')}}"
-        class="bottom-icon-button bottom-icon-button-edit"
-        hover-class="bottom-button-hover"
-        bindtap="openAdminEdit"
-      >
-        <image class="bottom-button-icon" src="/images/icon-edit.svg" mode="aspectFit" />
-      </button>
-      <button
-        class="bottom-primary {{primaryActionType === 'cancel' ? 'bottom-primary-cancel' : ''}} {{primaryActionDisabled ? 'bottom-primary-disabled' : ''}}"
-        disabled="{{primaryActionDisabled}}"
-        hover-class="bottom-primary-hover"
-        bindtap="onTapPrimaryAction"
-      >{{primaryActionLabel}}</button>
+  <view wx:if="{{showBackToTop && !albumOpen}}" class="inv-summary" style="top:calc({{statusBarHeight}}px + 12rpx);"><text overflow="ellipsis" max-lines="1">{{invite.name}} · {{invite.count}} 人报名</text></view>
+  <view wx:if="{{activity}}" id="qaActivityDetailBottomBar" class="bottom-bar inv-dock" style="background-color:{{invite.base}};padding-bottom:{{bottomBarSafeAreaRpx + 11.54}}rpx;">
+    <view class="inv-share" bindtap="showShare" aria-label="分享邀请函"><image class="share-glyph" src="/images/memory-share.svg" mode="aspectFit"/></view>
+    <block wx:if="{{invite.ended && !albumOpen && canManageActivity}}">
+      <view class="inv-secondary" bindtap="openParticipantsDrawer"><text>到场名单</text></view>
+      <view class="inv-button" data-action="copy" bindtap="manageAction"><text>再办一次</text></view>
+    </block>
+    <view wx:elif="{{invite.ended}}" class="inv-button" bindtap="postMoment"><text>投稿活动记忆</text></view>
+    <view wx:elif="{{invite.cancelled && canManageActivity}}" class="inv-button" data-action="copy" bindtap="manageAction"><text>重新发起</text></view>
+    <block wx:else>
+      <view wx:if="{{canManageActivity && !invite.cancelled}}" class="inv-secondary" bindtap="openManage"><text>管理</text></view>
+      <view class="inv-button {{primaryActionDisabled ? 'inv-disabled' : ''}}" aria-disabled="{{primaryActionDisabled}}" bindtap="onTapPrimaryAction"><text>{{invite.cancelled ? invite.status : primaryActionLabel}}</text></view>
+    </block>
+  </view>
+  </view>
+  <include src="./sheets.wxml"/>
+  <invite-sheet wx:if="{{showSignupProfileModal}}" title="完善报名资料" form="{{true}}" footer="{{true}}" safe="{{safeBottomRpx}}" bindclose="closeSignupProfileModal">
+    <view class="d-card">
+      <view class="d-line" bindtap="onSignupProfileChooseAvatar"><text>头像</text><image class="d-pic" src="{{signupProfileAvatarUrl || '/images/default-avatar.svg'}}" mode="aspectFill"/></view>
+      <view class="d-line"><text>昵称　</text><input class="d-input d-flex" value="{{signupProfileNickname}}" bindinput="onSignupProfileNicknameInput" placeholder="请输入昵称" placeholder-style="color:#9CA3AF;"/></view>
     </view>
-  </view>
-  </view>
-
-  <participants-drawer
-    id="qaParticipantsDrawer"
-    visible="{{showParticipantsDrawer}}"
-    participants="{{participantDrawerList}}"
-    participant-count="{{activityParticipantCount}}"
-    checkin-count="{{activity.checkinCount || 0}}"
-    can-manage="{{canManageActivity}}"
-    is-admin="{{isAdmin}}"
-    safe-bottom-rpx="{{safeBottomRpx}}"
-    bindclose="closeParticipantsDrawer"
-    bindretrocheckin="adminRetroCheckin"
-    bindcancelcheckin="adminCancelCheckin"
-    bindremove="removeParticipant"
-  />
-
-  <profile-editor-dialog
-    visible="{{showSignupProfileModal}}"
-    avatar-url="{{signupProfileAvatarUrl}}"
-    nickname="{{signupProfileNickname}}"
-    hint="{{signupProfileHint}}"
-    save-disabled="{{!signupProfileCanSubmit}}"
-    z-index="1300"
-    bind:close="closeSignupProfileModal"
-    bind:chooseavatar="onSignupProfileChooseAvatar"
-    bind:nicknameinput="onSignupProfileNicknameInput"
-    bind:save="saveSignupProfile"
-  />
+    <text class="d-hint">{{signupProfileHint}}</text>
+    <view slot="actions" class="d-actions"><view class="d-primary {{!signupProfileCanSubmit ? 'inv-disabled' : ''}}" bindtap="saveSignupProfile"><text>保存并继续</text></view></view>
+  </invite-sheet>
 </view>
 
-<create-access-dialog id="signup-login-dialog" bind:confirm="onSignupLoginConfirm" />
-<create-access-dialog id="exit-activity-dialog" bind:confirm="confirmExitActivity" />
-
 <page-container wx:if="{{subItemSignupContainerRendered}}" show="{{showSubItemSignup}}" position="bottom" round="{{false}}" close-on-slide-down="{{false}}" overlay-style="background:rgba(0,0,0,0.4);" custom-style="background:#FFFFFF;border-radius:46.15rpx 46.15rpx 0 0;" bind:clickoverlay="closeSubItemSignup" bind:beforeleave="onSubItemSignupBeforeLeave" bind:afterleave="onSubItemSignupAfterLeave">
-  <view class="signup-project-sheet" style="height:calc({{signupSheetContentHeightRpx}}rpx + {{signupBottomInsetRpx}}rpx);">
-    <view class="signup-project-heading"><text class="signup-project-title">选择报名子项目</text><view class="signup-project-close" bindtap="closeSubItemSignup" aria-role="button" aria-label="关闭"><image class="signup-project-close-icon" src="/images/icon-close.svg" mode="aspectFit" /></view></view>
+  <view class="signup-project-sheet" style="height:{{signupSheetContentHeightRpx}}rpx;">
+    <view class="d-handle-zone"><view class="d-handle"></view></view>
+    <view class="signup-project-heading"><text class="signup-project-title">{{signupHint ? "请重新确认" : (changing ? "修改我的报名" : (signupOptions.length ? "选择报名项目" : "确认报名"))}}</text><view class="signup-project-close" bindtap="closeSubItemSignup" aria-role="button" aria-label="关闭"><image class="signup-project-close-icon" src="/images/icon-close.svg" mode="aspectFit" /></view></view>
     <scroll-view type="list" scroll-y="{{true}}" class="project-options" show-scrollbar="{{false}}">
       <view class="project-options-inner">
+        <view class="d-card"><text class="d-title">{{activity.name}}</text><text class="d-hint">{{invite.date}} · {{activityTimeText}}</text><text class="d-action" wx:if="{{signupHint}}">{{signupHint}}</text></view>
         <view wx:for="{{signupOptions}}" wx:key="id" class="project-option {{item.selected ? 'project-option--selected' : ''}} {{item.full ? 'project-option--full' : ''}}" data-id="{{item.id}}" bindtap="toggleSignupOption" aria-role="checkbox" aria-checked="{{item.selected}}" aria-disabled="{{item.full || signupSubmitting}}">
-          <text class="project-option-name" overflow="ellipsis" max-lines="1">{{item.name}}</text>
+          <view class="d-flex"><text class="project-option-name" overflow="ellipsis" max-lines="1">{{item.name}}</text><text class="d-label">{{item.time}}</text></view>
           <view class="project-option-state"><text class="project-option-count">{{item.current_participants}} / {{item.max_participants}} 人</text><view wx:if="{{item.selected}}" class="project-check"><image class="project-check-icon" src="/images/activity-create-check.svg" mode="aspectFit" /></view></view>
         </view>
+        <view class="d-card inv-block"><text class="d-label">给发起人的话（选填）</text><input class="d-input" maxlength="200" value="{{signupNote}}" data-key="signupNote" bindinput="fieldInput" placeholder="添加报名附言" placeholder-style="color:#9CA3AF;"/></view>
+        <text wx:if="{{signupOptions.length}}" class="d-hint">已选 {{signupSelection.length}} 项，占用 1 个活动名额。</text>
       </view>
     </scroll-view>
-    <view class="project-confirm-bar" style="padding-bottom:{{signupBottomInsetRpx}}rpx;"><view class="project-confirm-inner"><button class="project-confirm {{!signupSelection.length || signupSubmitting ? 'project-confirm--disabled' : ''}}" disabled="{{!signupSelection.length || signupSubmitting}}" loading="{{signupSubmitting}}" bindtap="confirmSubItemSignup"><text>{{signupSelection.length ? '确定报名' : '请选择报名的子项目'}}</text></button></view></view>
+    <view class="project-confirm-bar" style="padding-bottom:{{signupBottomInsetRpx > 46 ? signupBottomInsetRpx : 46}}rpx;">
+      <view class="project-confirm-inner"><button class="project-confirm" disabled="{{(!signupSelection.length && signupOptions.length > 0) || signupSubmitting}}" loading="{{signupSubmitting}}" bindtap="confirmSubItemSignup"><text>{{changing ? '保存修改' : '确认报名'}}</text></button></view>
+    </view>
   </view>
 </page-container>
 <page-container wx:if="{{projectMembersContainerRendered}}" show="{{showProjectMembers}}" position="bottom" overlay="{{true}}" round="{{false}}" duration="240" z-index="1230" close-on-slide-down="{{false}}" overlay-style="background:rgba(0,0,0,0.4);" custom-style="height:{{projectMembersDrawerHeightRpx}}rpx;max-height:{{projectMembersDrawerMaxHeightRpx}}rpx;background:transparent;border-radius:46.15rpx 46.15rpx 0 0;overflow:hidden;" bind:clickoverlay="closeProjectMembers" bind:beforeleave="onProjectMembersBeforeLeave" bind:afterleave="onProjectMembersAfterLeave">
   <view class="project-sheet" style="padding-bottom:{{safeBottomRpx}}rpx;">
-    <view class="project-sheet-heading"><text class="project-title">{{projectMemberTitle}}</text><view class="project-sheet-close" bindtap="closeProjectMembers" aria-label="关闭"><image src="/images/icon-close.svg" mode="aspectFit" /></view></view>
+    <view class="d-handle-zone"><view class="d-handle"></view></view>
+    <view class="project-sheet-heading"><text class="project-title">{{projectMemberTitle}}</text><text class="d-label">{{projectMembers.length}} / {{projectCapacity}} 人</text></view>
     <scroll-view type="list" scroll-y class="project-members">
       <view wx:for="{{projectMembers}}" wx:key="id" class="project-member-row-wrap {{index < projectMembers.length - 1 ? 'project-member-row-wrap--spaced' : ''}}">
         <view class="project-member-row">

@@ -38,7 +38,9 @@ Page({
     selecting: false,
     ready: false,
   },
-  onLoad() {
+  onLoad(options = {}) {
+    this._fromActivity = Number(options.activity_id) || 0;
+    if (this._fromActivity) this.setData({ fromActivity: true });
     this._submissionId = `memory-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     this._mediaBatch = 0;
     this.onResize();
@@ -51,7 +53,13 @@ Page({
       footerSafeAreaRpx: getBottomContentInsetRpx(),
     });
   },
-  async validateAccess() {
+  validateAccess() {
+    if (!this._accessPending) {
+      this._accessPending = this.loadAccess().finally(() => { this._accessPending = null; });
+    }
+    return this._accessPending;
+  },
+  async loadAccess() {
     const app = getApp();
     const valid = await app.validateStoredSession({ promptOnExpired: true });
     if (this._unloaded) return;
@@ -65,10 +73,21 @@ Page({
       wx.navigateBack();
       return;
     }
+    if (this._fromActivity && !this.data.ready) {
+      try {
+        const activity = await activityService.getActivity(this._fromActivity);
+        if (this._unloaded || this.data.ready) return;
+        this.setData({ activityId: activity.id, activityName: activity.name,
+          activityTime: memory.activityTime(activity.start_time), locationName: activity.location_name || "" });
+      } catch (error) {
+        if (!this._unloaded && !this.data.ready) this.setData({ error: "关联活动加载失败，点此重试" });
+        return;
+      }
+    }
     this.setData({ ready: true, error: "" });
   },
   onShow() {
-    if (!this.data.ready) this.validateAccess();
+    if (!this.data.ready && !this.data.receipt) this.validateAccess();
   },
   configureMediaScroller() {
     if (this._unloaded || this.renderer === "webview") return;
@@ -100,7 +119,17 @@ Page({
     if (this.data.busy) return;
     wx.navigateBack();
   },
-  choose() {
+  retryAccess() { if (!this.data.ready) this.validateAccess(); },
+  chooseSource() {
+    if (!this._fromActivity) return this.choose();
+    if (!this.data.locked && this.data.ready) this.setData({ mediaPicker: true });
+  },
+  hideSources() { this.setData({ mediaPicker: false }); },
+  useSource(e) {
+    this.hideSources();
+    this.choose(e.currentTarget.dataset.source);
+  },
+  choose(source) {
     if (
       this.data.locked ||
       !this.data.ready ||
@@ -112,7 +141,7 @@ Page({
     wx.chooseMedia({
       count: Math.min(9, memory.MAX_FILES - this.data.files.length),
       mediaType: ["mix"],
-      sourceType: ["album", "camera"],
+      sourceType: source ? [source] : ["album", "camera"],
       sizeType: ["original"],
       maxDuration: 30,
       success: async (result) => {
@@ -351,7 +380,7 @@ Page({
   confirmUpload() {
     if (!this.data.ready || this.data.busy || this.data.selecting || !this.data.files.length)
       return;
-    if (this._uploader && this._uploader.submitAttempted) {
+    if (this._fromActivity || (this._uploader && this._uploader.submitAttempted)) {
       this.upload();
       return;
     }
@@ -382,6 +411,10 @@ Page({
         activity_id: this.data.activityId });
       if (this._unloaded) return;
       this.setData({ progress: 100 });
+      if (this._fromActivity) {
+        this.setData({ receipt: true, ready: false });
+        return;
+      }
       wx.showToast({ title: "投稿已收到", icon: "success" });
       wx.navigateBack();
     } catch (error) {

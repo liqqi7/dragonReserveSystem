@@ -1,23 +1,23 @@
 const activityService = require("../../services/activity");
 const { logPageError } = require("../../services/logger");
-const {getBottomContentInsetRpx} = require("../../utils/safeArea");
+const {getBottomContentInsetRpx, getWindowInfoCompat} = require("../../utils/safeArea");
 
 const CHECKIN_RADIUS_M = 1000;
-const CHECKIN_RADIUS_KM = CHECKIN_RADIUS_M / 1000;
+
 const MARKER_SIZE = { width: 24, height: 32 };
-const CIRCLE_STYLE = { color: "#007aff33", fillColor: "#007aff11", strokeWidth: 1 };
+const CIRCLE_STYLE = { color: "#ff980033", fillColor: "#ff980011", strokeWidth: 1 };
 
 function buildMarker(lat, lng) {
   return { id: 1, latitude: lat, longitude: lng, title: "活动地点", ...MARKER_SIZE };
 }
 
-function buildCircle(lat, lng) {
-  return { latitude: lat, longitude: lng, radius: CHECKIN_RADIUS_M, ...CIRCLE_STYLE };
+function buildCircle(lat, lng, radius) {
+  return { latitude: lat, longitude: lng, radius, ...CIRCLE_STYLE };
 }
 
 Page({
   data: {
-    activityId: "",
+    activityId: "", radius: CHECKIN_RADIUS_M, locationState: "loading", statusHeight: 20,
     activityName: "",
     activityAddress: "",
     activityLatitude: null,
@@ -51,11 +51,12 @@ Page({
         this.nickname = nickname || "";
 
         const markers = [buildMarker(activityLatitude, activityLongitude)];
-        const circles = [buildCircle(activityLatitude, activityLongitude)];
+        const radius = activity.checkinRadius || CHECKIN_RADIUS_M;
+        const circles = [buildCircle(activityLatitude, activityLongitude, radius)];
 
         this.setData({
           activityId: activity._id,
-          activityName,
+          activityName, radius, place: activity.locationName, time: (activity.startTime || "").slice(11,16) + "–" + (activity.endTime || "").slice(11,16),
           activityAddress,
           activityLatitude,
           activityLongitude,
@@ -63,7 +64,7 @@ Page({
           mapLongitude: activityLongitude,
           markers,
           circles,
-          distanceText: "正在获取位置…（1km 内可签到）"
+          distanceText: "正在获取位置…"
         });
 
         this.fetchUserLocation();
@@ -88,7 +89,7 @@ Page({
   },
 
   onResize() {
-    if (this.renderer === "webview") this.setData({footerPaddingRpx: Math.max(24, getBottomContentInsetRpx() - 24)});
+    this.setData({statusHeight: getWindowInfoCompat().statusBarHeight || 20, footerPaddingRpx: Math.max(24, getBottomContentInsetRpx())});
   },
   onUnload() {
     this._unloaded = true;
@@ -104,22 +105,33 @@ Page({
   },
 
   // 使用精确定位获取当前位置
+  locateOrCheck() {
+    const state = this.data.locationState;
+    if (state === "success") return this.cancel();
+    if (state === "ready") return this.confirmCheckin();
+    if (state === "denied") return wx.openSetting({ success: () => this.fetchUserLocation() });
+    if (state !== "loading") this.fetchUserLocation();
+  },
+
   fetchUserLocation() {
+    this.setData({ locationState: "loading", distanceText: "正在获取位置…", userLatitude: null, userLongitude: null });
     wx.getLocation({
       type: "gcj02",
       success: (res) => {
         if (this._unloaded) return;
         const { latitude, longitude } = res;
         if (typeof latitude !== "number" || typeof longitude !== "number") {
-          this.setData({ distanceText: "定位信息异常，无法计算距离（1km 内可签到）" });
+          this.setData({ locationState: "error", distanceText: "定位信息异常，请重新定位" });
           return;
         }
         this.updateMapAndDistance(latitude, longitude);
       },
-      fail: () => {
+      fail: (err) => {
         if (this._unloaded) return;
+        const denied = /denied|authorize|auth deny|permission/i.test(err?.errMsg || "");
         this.setData({
-          distanceText: "未获取到当前位置，无法计算距离（1km 内可签到）"
+          locationState: denied ? "denied" : "error",
+          distanceText: denied ? "定位权限已关闭" : "未获取到当前位置"
         });
       }
     });
@@ -132,22 +144,22 @@ Page({
         userLatitude: lat,
         userLongitude: lng,
         distanceKm: null,
-        distanceText: "活动未设置地点"
+        locationState: "error", distanceText: "活动未设置地点"
       });
       return;
     }
 
     const distanceKm = this.getDistanceKm(lat, lng, activityLatitude, activityLongitude);
-    const distanceText = `距离活动地点约 ${distanceKm.toFixed(2)} km（1km 内可签到）`;
+    const distanceText = "距集合点 " + (distanceKm < 1 ? Math.round(distanceKm * 1000) + " 米" : distanceKm.toFixed(1) + " 公里");
 
     const markers = [buildMarker(activityLatitude, activityLongitude)];
-    const circles = [buildCircle(activityLatitude, activityLongitude)];
+    const circles = [buildCircle(activityLatitude, activityLongitude, this.data.radius)];
 
     this.setData({
       userLatitude: lat,
       userLongitude: lng,
       distanceKm,
-      distanceText,
+      distanceText, locationState: distanceKm * 1000 <= this.data.radius ? "ready" : "far",
       markers,
       circles,
       mapLatitude: activityLatitude,
@@ -193,8 +205,8 @@ Page({
       ? distanceKm
       : this.getDistanceKm(userLatitude, userLongitude, activityLatitude, activityLongitude);
 
-    if (dist > CHECKIN_RADIUS_KM) {
-      wx.showToast({ title: `距离活动地点超过 ${CHECKIN_RADIUS_KM}km，签到失败`, icon: "none" });
+    if (dist * 1000 > this.data.radius) {
+      wx.showToast({ title: `距离活动地点超过 ${this.data.radius} 米，签到失败`, icon: "none" });
       return;
     }
 
@@ -232,8 +244,7 @@ Page({
       wx.showToast({ title: (result.error && result.error.message) || "签到失败", icon: "none", duration: 2500 });
       return;
     }
-    wx.showToast({ title: "签到成功", icon: "success" });
-    wx.navigateBack();
+    this.setData({ locationState: "success", distanceText: "签到成功" });
   },
 
   cancel() {

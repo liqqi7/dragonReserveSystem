@@ -65,6 +65,10 @@ function buildCreateForm(now = new Date()) {
   };
 }
 
+function emptyCreateForm() {
+  return { ...buildCreateForm(), startDate: "", startTime: "", endDate: "", endTime: "", maxParticipants: 16 };
+}
+
 function buildEditForm(activity = {}) {
   const start = splitDateTime(activity.startTime, { date: activity.date || "", time: "00:00" });
   const end = splitDateTime(activity.endTime, { date: activity.date || start.date, time: "01:00" });
@@ -93,6 +97,13 @@ function buildEditForm(activity = {}) {
   };
 }
 
+function pollDeadlineError(deadline, end, now = new Date(), existing = false) {
+  const time = new Date(String(deadline || "").replace(" ", "T"));
+  if (!existing && !(time > now)) return "截止时间应晚于当前时间";
+  if (end && time > end) return "投票截止时间不能晚于活动结束时间";
+  return "";
+}
+
 function validateActivityForm(form, options = {}) {
   const mode = options.mode === "edit" ? "edit" : "create";
   const now = options.now instanceof Date ? options.now : new Date();
@@ -114,6 +125,11 @@ function validateActivityForm(form, options = {}) {
     return { ok: false, message: "开始时间不能早于当前时间" };
   }
   if (end.getTime() <= start.getTime()) return { ok: false, message: "结束时间必须晚于开始时间" };
+  const poll = form.poll || options.existingPoll;
+  if (poll) {
+    const message = pollDeadlineError(poll.deadline, end, now, !form.poll);
+    if (message) return { ok: false, message };
+  }
 
   if (form.limitEnabled) {
     const maxParticipants = Number(form.maxParticipants);
@@ -131,6 +147,13 @@ function validateActivityForm(form, options = {}) {
     if (!items.length || items.length > 4) return { ok: false, message: "请添加1–4个子项目" };
     for (const item of items) {
       if (!String(item.name || "").trim() || String(item.name).trim().length > MAX_SUBITEM_NAME_LENGTH) return { ok: false, message: `请填写1–${MAX_SUBITEM_NAME_LENGTH}字的子项目名称` };
+      if (item.start_time || item.end_time) {
+        const from = new Date(item.start_time);
+        const to = new Date(item.end_time);
+        if (!item.start_time || !item.end_time || !(start <= from && from < to && to <= end)) {
+          return { ok: false, message: "项目起止时间应在活动时间内" };
+        }
+      }
       const capacity = Number(item.max_participants);
       if (!Number.isInteger(capacity) || capacity < 1 || capacity > 999) return { ok: false, message: "子项目名额需为1–999的整数" };
       if (capacity < Number(item.current_participants || 0)) return { ok: false, message: "子项目名额不能少于已报名人数" };
@@ -153,7 +176,9 @@ function buildActivityPayload(form, options = {}) {
     max_participants: form.limitEnabled ? Number(form.maxParticipants) : null,
     signup_enabled: form.signupEnabled !== false,
     activity_cover_id: String(form.activityCoverId || "").trim(),
+    ...(form.poll ? { poll: form.poll } : {}),
     sub_items: form.subItemsEnabled ? (form.subItems || []).map(item => ({
+      ...(item.start_time || item.end_time ? { start_time: item.start_time, end_time: item.end_time } : {}),
       ...(item.id != null ? { id: item.id } : {}),
       name: String(item.name || "").trim(), max_participants: Number(item.max_participants)
     })) : []
@@ -170,8 +195,11 @@ module.exports = {
   normalizeSubItems,
   splitDateTime,
   toLocalDateTime,
+  dateParts,
   buildCreateForm,
+  emptyCreateForm,
   buildEditForm,
+  pollDeadlineError,
   validateActivityForm,
   buildActivityPayload
 };

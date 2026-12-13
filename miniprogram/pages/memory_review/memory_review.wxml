@@ -13,10 +13,11 @@
           <text wx:else class="review-caption review-caption-preview" data-id="{{item.id}}" max-lines="1" overflow="ellipsis">{{item.caption}}</text>
           <view wx:if="{{item.captionExpandable}}" class="review-expand" data-id="{{item.id}}" bindtap="toggleCaption" aria-role="button" aria-label="{{item.expanded ? '收起备注' : '展开备注'}}"><text>{{item.expanded ? '收起' : '展开'}}</text></view>
         </view>
-        <view class="review-meta"><view><image src="{{item.video_count > 0 ? '/images/memory-review-timer.svg' : '/images/memory-review-image.svg'}}" /><text>{{item.mediaLabel}}</text></view><view wx:if="{{item.sizeLabel}}"><image src="/images/memory-review-size.svg" /><text>{{item.sizeLabel}}</text></view><view wx:if="{{item.activity_name}}" class="review-activity"><image src="/images/memory-review-activity.svg" /><text max-lines="1" overflow="ellipsis">{{item.activity_name}}</text></view></view>
+        <view class="review-meta"><view><image src="{{item.video_count > 0 ? '/images/memory-review-timer.svg' : '/images/memory-review-image.svg'}}" /><text class="review-media-label" max-lines="1">{{item.mediaLabel}}</text></view><view wx:if="{{item.sizeLabel}}"><image src="/images/memory-review-size.svg" /><text>{{item.sizeLabel}}</text></view><view wx:if="{{item.activity_name}}" class="review-activity"><image src="/images/memory-review-activity.svg" /><text max-lines="1" overflow="ellipsis">{{item.activity_name}}</text></view></view>
       </view>
       <text class="review-created">{{item.statusLabel}}</text>
       <view class="memory-actions review-actions">
+        <button wx:if="{{item.status === 'pending' && item.canBatch}}" class="memory-neutral" data-id="{{item.id}}" data-batch="{{true}}" bindtap="open" disabled="{{busy}}">多选发布</button>
         <button wx:if="{{item.status === 'pending'}}" class="review-reject" data-id="{{item.id}}" bindtap="reject" disabled="{{busy}}">不通过</button>
         <button wx:if="{{item.status === 'pending'}}" class="review-approve" data-id="{{item.id}}" bindtap="approve" disabled="{{busy}}">通过</button>
         <button wx:if="{{item.status === 'rejected'}}" class="review-approve" data-id="{{item.id}}" data-action="reopen" bindtap="resourceAction" disabled="{{busy}}">重新审核</button>

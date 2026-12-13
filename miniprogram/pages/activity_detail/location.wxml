@@ -1,0 +1,73 @@
+<view id="qaActivityLocationCard" class="location-card">
+  <view class="map-preview">
+    <map
+      wx:if="{{locationMapAvailable}}"
+      id="qaActivityLocationMap"
+      class="location-map"
+      latitude="{{locationMapLatitude}}"
+      longitude="{{locationMapLongitude}}"
+      scale="10"
+      show-location="{{false}}"
+      enable-scroll="{{false}}"
+      enable-zoom="{{false}}"
+      enable-rotate="{{false}}"
+      enable-overlooking="{{false}}"
+      markers="{{locationMapMarkers}}"
+    />
+    <view wx:else class="map-empty">
+      <text class="map-empty-text">暂无地图信息</text>
+    </view>
+  </view>
+  <view class="location-meta">
+    <view class="location-copy">
+      <view class="location-name-row">
+        <text class="location-name">{{activity.locationName || '活动地点待定'}}</text>
+        <text wx:if="{{locationDistanceText}}" class="location-distance">{{locationDistanceText}}</text>
+      </view>
+      <text class="location-address">{{activity.locationAddress || '暂无详细地址'}}</text>
+    </view>
+    <view class="navigate-button" hover-class="navigate-button-hover" bindtap="openLocation">
+      <image class="navigate-icon" src="/images/icon-navigation.svg" mode="aspectFit" />
+      <text>导航</text>
+    </view>
+  </view>
+</view>
+
+<view id="qaActivityWeatherCard" class="weather-card">
+  <view wx:if="{{weather.loading}}" class="weather-unavailable">
+    <text class="weather-unavailable-message">天气加载中…</text>
+  </view>
+  <view wx:elif="{{weather.available}}" class="weather-content">
+    <view class="weather-summary">
+      <view class="weather-icon-wrap">
+        <image class="weather-icon" src="{{weather.icon}}" mode="aspectFit" />
+      </view>
+      <view class="weather-main-copy">
+        <text class="weather-temperature">{{weather.temperature}}</text>
+        <text class="weather-condition">{{weather.condition}}</text>
+      </view>
+    </view>
+    <view class="weather-divider"></view>
+    <view class="weather-metrics">
+      <view class="weather-metric">
+        <image class="weather-metric-icon" src="/images/weather-humidity.svg" mode="aspectFit" />
+        <text class="weather-metric-value weather-metric-value-humidity">{{weather.humidity}}</text>
+        <text class="weather-metric-label">空气湿度</text>
+      </view>
+      <view class="weather-metric">
+        <image class="weather-metric-icon" src="/images/weather-wind.svg" mode="aspectFit" />
+        <text class="weather-metric-value">{{weather.wind}}</text>
+        <text class="weather-metric-label">风向风速</text>
+      </view>
+      <view class="weather-metric">
+        <image class="weather-metric-icon" src="/images/weather-air-quality.svg" mode="aspectFit" />
+        <text class="weather-metric-value">{{weather.airQuality}}</text>
+        <text class="weather-metric-label">空气质量</text>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="weather-unavailable">
+    <text class="weather-unavailable-message">{{weather.message}}</text>
+  </view>
+  <view wx:if="{{weather.available}}" class="weather-attribution"><text class="weather-attribution-text">{{weather.attribution}}</text></view>
+</view>

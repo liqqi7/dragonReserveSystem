@@ -68,11 +68,11 @@ function updateActivity(activityId, payload) {
   });
 }
 
-function signupActivity(activityId, subItemIds = []) {
+function signupActivity(activityId, subItemIds = [], note = "", changing = false) {
   return request({
     url: `/activities/${activityId}/signup`,
-    method: "POST",
-    data: { sub_item_ids: subItemIds }
+    method: changing ? "PATCH" : "POST",
+    data: { sub_item_ids: subItemIds, ...(note ? { note } : {}) }
   }).then((result) => {
     invalidateActivityCaches();
     return result;
@@ -130,7 +130,20 @@ function adminCancelCheckinParticipant(activityId, participantId) {
   });
 }
 
+function invitationRequest(activityId, path, method, data) {
+  return request({ url: `/activities/${activityId}/${path}`, method, data }).then(result => {
+    invalidateActivityCaches();
+    return result;
+  });
+}
+
 module.exports = {
+  readDraft: () => request({ url: "/activity-draft" }),
+  saveDraft: form => request({ url: "/activity-draft", method: "PUT", data: form }),
+  deleteDraft: revision => request({ url: `/activity-draft/${revision}`, method: "DELETE" }),
+  publishNotice: (id, data) => invitationRequest(id, "announcement", "PUT", data),
+  vote: (id, option, revision) => invitationRequest(id, "vote", "POST", { option, revision }),
+  waitlist: (id, join) => invitationRequest(id, "waitlist", join ? "PUT" : "DELETE"),
   listActivities,
   listActivityCovers,
   getActivity,

@@ -150,3 +150,22 @@ def test_subitem_name_length_on_create_and_edit(client, admin_headers, name):
         dict(id=item["id"], name=long_name, max_participants=4)]})
     assert response.status_code == 422
     assert client.get(url).json()["sub_items"][0]["name"] == edited_name
+
+
+def test_project_limit_tracks_effective_activity_limit(client, admin_headers):
+    projects = [dict(name="晚餐", max_participants=8)]
+    invalid = create(client, admin_headers, max_participants=3, sub_items=projects)
+    assert invalid.status_code == 422
+    assert "子项目名额不能超过活动人数上限" in invalid.text
+    response = create(client, admin_headers, max_participants=8, sub_items=projects)
+    assert response.status_code == 201
+    activity = response.json()
+    url = f"/api/v2/activities/{activity['id']}"
+    item = dict(projects[0], id=activity["sub_items"][0]["id"])
+    assert client.patch(url, headers=admin_headers, json={"max_participants": 3}).status_code == 422
+    assert client.patch(url, headers=admin_headers, json={"sub_items": [dict(item, max_participants=9)]}).status_code == 422
+    unchanged = client.get(url).json()
+    assert unchanged["max_participants"] == unchanged["sub_items"][0]["max_participants"] == 8
+    for limit in [9, None]:
+        data = {"sub_items": [dict(item, max_participants=limit or 12)], "max_participants": limit}
+        assert client.patch(url, headers=admin_headers, json=data).status_code == 200

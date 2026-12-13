@@ -1,24 +1,21 @@
-<view class="container">
-  <view class="info-panel">
-    <view class="title">{{activityName}}</view>
-    <view class="subtitle">{{activityAddress}}</view>
-    <view wx:if="{{distanceText}}" class="distance">{{distanceText}}</view>
-  </view>
-
-  <map
-    class="map"
-    latitude="{{mapLatitude}}"
-    longitude="{{mapLongitude}}"
-    scale="{{scale}}"
-    markers="{{markers}}"
-    circles="{{circles}}"
-    show-location="true"
-  />
-
-  <view class="footer" style="{{footerPaddingRpx !== null ? 'padding-bottom:' + footerPaddingRpx + 'rpx;' : ''}}">
-    <button class="btn default" bindtap="cancel">取消</button>
-    <button class="btn primary" bindtap="confirmCheckin">确认签到</button>
+<view class="check-page" style="padding-top:{{statusHeight}}px;">
+  <view class="check-heading"><text bindtap="cancel" class="check-back">‹</text><text>活动签到</text></view>
+  <scroll-view type="list" scroll-y class="check-main">
+    <view class="check-map">
+      <map class="map" latitude="{{mapLatitude}}" longitude="{{mapLongitude}}" scale="{{scale}}" markers="{{markers}}" circles="{{circles}}" show-location="{{true}}"/>
+      <view class="d-card"><text class="d-title">{{place}}</text><text class="d-hint">{{activityAddress}}</text></view>
+    </view>
+    <view class="d-card d-confirm">
+      <text class="d-label">{{activityName}}　{{time}}</text>
+      <text class="check-distance">{{distanceText}}</text>
+      <text wx:if="{{locationState === 'ready' || locationState === 'far'}}" class="d-title">{{locationState === 'ready' ? '已进入' : '还未进入'}} {{radius}} 米签到范围</text>
+      <text class="d-text">{{locationState === 'success' ? '已记录本次到场，祝你玩得开心！' : (locationState === 'denied' ? '请在设置中允许访问位置后重试。' : '请在集合点附近完成签到。')}}</text>
+      <text wx:if="{{locationState !== 'success'}}" class="d-hint">遇到定位问题，请联系管理员核实到场情况。</text>
+    </view>
+  </scroll-view>
+  <view class="d-actions check-footer" style="padding-bottom:{{footerPaddingRpx}}rpx;">
+    <view wx:if="{{locationState !== 'success'}}" class="d-back" bindtap="cancel"><text>返回活动</text></view>
+    <view class="d-primary" bindtap="locateOrCheck"><text>{{locationState === 'success' ? '返回活动' : (locationState === 'ready' ? '确认签到' : (locationState === 'loading' ? '定位中…' : (locationState === 'denied' ? '前往设置' : '重新定位')))}}</text></view>
   </view>
 </view>
-
-<create-access-dialog id="session-expired-dialog" />
+<create-access-dialog id="session-expired-dialog"/>

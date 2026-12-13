@@ -26,7 +26,9 @@ function loadPageDefinition(appData = {}) {
 
 function createPage(data) {
   return {
+    ...require("../utils/inviteEditor").editor,
     data: {
+      invite: {},
       form: {},
       selectedCover: {},
       coverImageSrc: "",
@@ -54,25 +56,11 @@ function createPage(data) {
   };
 }
 
-test("edit cover mounts a cached source immediately and keeps the change control visible", () => {
-  assert.match(wxml, /wx:if="\{\{coverImageMounted\}\}"/);
-  assert.match(wxml, /bindload="onCoverImageLoad"/);
-  assert.match(wxml, /binderror="onCoverImageError"/);
-  assert.doesNotMatch(wxml, /class="cover-loading"/);
-  assert.match(wxml, /coverImageState === 'error'/);
-  assert.match(wxml, /class="cover-change cover-enter-\{\{coverFadePhase\}\}"/);
-  assert.doesNotMatch(wxml, /coverOverlayReady/);
-});
-
-test("cached edit cover relies on native fade-in without an opacity gate", () => {
-  assert.match(wxml, /class="cover-image cover-enter-\{\{coverFadePhase\}\}"[^>]*fade-in="\{\{true\}\}"/);
-  assert.doesNotMatch(wxml, /cover-image--visible/);
-  assert.doesNotMatch(wxss, /\.cover-image\s*\{[^}]*opacity:\s*0;/s);
-  assert.match(wxss, /\.cover-enter-a\s*\{[^}]*animation-name: cover-enter-a;[^}]*animation-duration: 440ms;[^}]*animation-fill-mode: both;/s);
-  assert.match(wxss, /\.cover-enter-b\s*\{[^}]*animation-name: cover-enter-b;[^}]*animation-duration: 440ms;[^}]*animation-fill-mode: both;/s);
-  assert.match(wxss, /@keyframes cover-enter-a\s*\{[^}]*from \{ opacity: 0; \}[^}]*to \{ opacity: 1; \}/s);
-  assert.doesNotMatch(wxss, /cover-loading-shimmer/);
-  assert.doesNotMatch(wxss, /cover-fade-layer--ready/);
+test("shared invitation cover uses native fade-in and guards source-specific callbacks", () => {
+  const cover = fs.readFileSync(path.join(pageDir, "../../templates/invitation.wxml"), "utf8");
+  assert.match(cover, /fade-in="{{true}}" src="{{invite.cover}}"/);
+  assert.match(cover, /data-cover-src="{{invite.cover}}" bindload="onCoverImageLoad" binderror="onCoverImageError"/);
+  assert.doesNotMatch(cover, /wx:if="{{coverImageState/);
 });
 
 test("cover image load reveals the already-mounted image", () => {
@@ -240,10 +228,7 @@ test("a late opener prefill remains authoritative over the fallback detail reque
   }
 });
 
-test("edit has no visible activity loading copy and matches prototype cover label weight", () => {
-  assert.doesNotMatch(wxml, /活动信息加载中/);
-  assert.match(wxss, /\.cover-change\s*\{[^}]*font-weight:\s*600;/s);
-  assert.match(wxml, /class="cover-card" bindtap="openCoverPicker"/);
-  const detailJs = fs.readFileSync(path.join(__dirname, "../pages/activity_detail/activity_detail.js"), "utf8");
-  assert.match(detailJs, /eventChannel\.emit\("initActivityEdit", \{ activity \}\)/);
+test("edit loading gates controls until the activity is available", () => {
+  assert.match(wxml, /wx:if="{{loading}}"[\s\S]*wx:else[\s\S]*inviteEditor.wxml/);
+  assert.match(wxss, /inviteEditor.wxss/);
 });

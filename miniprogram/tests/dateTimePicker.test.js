@@ -259,3 +259,7 @@ test("month and year swiper changes clamp month-end dates including leap years",
   assert.equal(context.data.daySwiperIndex, 27);
   assert.equal(context.data.dayLabels.at(-1), "28日 · 周三");
 });
+
+test("embedded picker uses the invitation viewport instead of a zero-height host", () => {
+  assert.equal(loadPickerComponentDefinition().options.virtualHost, true);
+});

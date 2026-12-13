@@ -21,7 +21,6 @@ function runtime(transport, values = {}) {
   function load(file, onPage) {
     if (cache.has(file)) return cache.get(file);
     if (file.endsWith('/services/config.js')) return {getApiBaseUrl:() => 'https://synthetic.invalid/api/v1'};
-    if (file.endsWith('/services/logger.js')) return {createTraceId:() => 'synthetic-test',logInfo(){},logError(){},summarizeError(){},logRequestTransportFail(){}};
     const module = {exports:{}};
     vm.runInNewContext(fs.readFileSync(file,'utf8'),{module,exports:module.exports,wx,Promise,Map,Set,Date,Math,Error,JSON,console,
       setTimeout:fn => {timers.set(++timerId,fn); return timerId;},clearTimeout:id => timers.delete(id),

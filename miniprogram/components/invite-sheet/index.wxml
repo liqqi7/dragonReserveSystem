@@ -1,0 +1,20 @@
+<page-container show="{{visible}}" position="bottom" overlay="{{true}}" round="{{false}}" duration="220"
+  close-on-slide-down="{{false}}" z-index="1240" overlay-style="background:rgba(0,0,0,0.4);"
+  custom-style="height:100vh;background:transparent;"
+  bind:clickoverlay="close" bind:afterleave="left">
+  <view class="viewport">
+  <view class="outside" bindtap="close"/>
+  <view class="surface {{form ? 'form' : ''}} {{size}}">
+    <view class="grip-zone"><view class="grip"></view></view>
+    <view class="heading">
+      <text overflow="ellipsis" max-lines="1">{{title}}</text>
+      <view wx:if="{{form}}" class="close" aria-label="关闭" bindtap="close"><image src="/images/icon-close.svg" mode="aspectFit" /></view>
+    </view>
+    <scroll-view type="list" scroll-y class="body" show-scrollbar="{{false}}">
+      <view class="inset" style="padding-bottom:{{footer ? 24 : safe + 24}}rpx;"><slot/></view>
+    </scroll-view>
+    <view wx:if="{{footer}}" class="footer" style="padding-bottom:{{safe > 46 ? safe : 46}}rpx;"><slot name="actions"/></view>
+  </view>
+  <slot name="picker"/>
+  </view>
+</page-container>

@@ -1,0 +1,62 @@
+<invite-sheet wx:if="{{sheet === 'manage'}}" title="活动管理" size="high" safe="{{safeBottomRpx}}" bindclose="closeSheet">
+  <view class="d-summary inv-row"><view><text class="d-title">{{activity.name}}</text><text class="d-hint">{{invite.when}} · {{invite.count}} 人已报名</text></view><text class="d-label">{{invite.status}}</text></view>
+  <view class="d-line" data-action="edit" bindtap="manageAction"><text>编辑活动</text><text>›</text></view>
+  <view class="d-line" data-action="people" bindtap="manageAction"><text>参与人员</text><text class="d-label">{{invite.count}} 人　›</text></view>
+  <view class="d-line" data-action="quota" bindtap="manageAction"><text>报名设置</text><text class="d-label">{{invite.projects.length}} 个项目　›</text></view>
+  <view wx:if="{{invite.upcoming}}" class="d-line" data-action="{{invite.paused ? 'resume' : 'pause'}}" bindtap="manageAction"><text>{{invite.paused ? '恢复报名' : '暂停报名'}}</text><text class="d-label">{{invite.paused ? '已暂停' : '开放中'}}　›</text></view>
+  <view wx:if="{{!invite.ended}}" class="d-line" data-action="notice" bindtap="manageAction"><text>发布公告</text><text>›</text></view>
+  <view wx:if="{{!invite.ended}}" class="d-line" data-action="poll" bindtap="manageAction"><text>管理投票</text><text class="d-label">{{invite.poll ? '1 个投票' : '添加投票'}}　›</text></view>
+  <view class="d-line" data-action="copy" bindtap="manageAction"><text>复制活动</text><text>›</text></view>
+  <view wx:if="{{!invite.ended}}" class="d-actions inv-block"><view class="d-primary d-danger" data-action="cancel" bindtap="manageAction"><text>取消活动</text></view></view>
+</invite-sheet>
+
+<invite-sheet wx:if="{{sheet === 'confirm'}}" title="{{confirmation.title}}" size="low" safe="{{safeBottomRpx}}" busy="{{busy}}" footer="{{true}}" bindclose="closeSheet">
+  <view class="d-confirm"><text class="d-title">{{confirmation.person.name || activity.name}}</text><text class="d-text">{{confirmation.message}}</text></view>
+  <view slot="actions" class="d-actions"><view class="d-back" bindtap="closeSheet"><text>返回</text></view><view class="d-primary" bindtap="answer"><text>{{busy ? '处理中…' : confirmation.label}}</text></view></view>
+</invite-sheet>
+
+<invite-sheet wx:if="{{sheet === 'notice'}}" title="发布公告" form="{{true}}" footer="{{true}}" safe="{{safeBottomRpx}}" busy="{{busy}}" bindclose="closeSheet">
+  <view class="d-card"><text class="d-label">公告标题</text><input class="d-input" value="{{noticeTitle}}" maxlength="40" data-key="noticeTitle" bindinput="fieldInput" placeholder="如集合点提醒" placeholder-style="color:#9CA3AF;"/></view>
+  <view class="d-card"><text class="d-label">公告内容</text><textarea class="d-area" value="{{noticeBody}}" maxlength="200" data-key="noticeBody" bindinput="fieldInput" placeholder="请填写公告内容" placeholder-style="color:#9CA3AF;"/><text class="d-hint">最多 200 字</text></view>
+  <text class="d-label">打开活动即可查看，未报名的人也能看到。</text>
+  <view slot="actions" class="d-actions"><view class="d-primary" bindtap="saveNotice"><text>发布公告</text></view></view>
+</invite-sheet>
+<include src="../../templates/invitePoll.wxml" />
+
+<invite-sheet wx:if="{{sheet === 'people'}}" id="qaParticipantsDrawer" title="{{invite.ended ? '到场明细' : (activity.status === '进行中' ? '签到台' : '参与人员')}}" size="high" safe="{{safeBottomRpx}}" bindclose="closeSheet">
+  <view class="d-summary">
+    <view class="inv-row"><text class="d-title">{{invite.upcoming ? '已报名' : '已到场'}}</text><text class="d-title">{{invite.upcoming ? invite.count : activity.checkinCount}} / {{invite.upcoming ? (invite.capacity || '不限') : invite.count}} 人</text></view>
+    <view class="inv-track d-progress"><view class="inv-fill" style="width:{{invite.upcoming ? (invite.capacity ? 100 * invite.count / invite.capacity : 100) : invite.attendance}}%;"></view></view>
+  </view>
+  <block wx:for="{{participantDrawerList}}" wx:key="rowKey">
+    <view wx:if="{{item.groupLabel}}" class="inv-section"><text class="d-title">{{item.groupLabel}}</text></view>
+    <view class="d-line">
+      <image class="d-pic" src="{{item.avatarUrl}}" mode="aspectFill"/>
+      <view class="d-flex member-copy">
+        <text class="d-text">{{item.name}}{{item.userId === activity.createdBy ? ' · 发起人' : ''}}</text>
+        <text class="d-label">{{invite.upcoming ? (item.projects || '已报名') : (item.checkedInAt || '未签到')}}</text>
+        <text wx:if="{{item.checkinLocationName}}" class="d-label">{{item.checkinLocationName}}</text>
+        <text wx:if="{{item.note}}" class="d-hint">附言 · {{item.note}}</text>
+      </view>
+      <text class="d-action" wx:if="{{isAdmin && !invite.upcoming && !invite.cancelled}}" data-index="{{index}}" data-action="{{item.checkedInAt ? 'undo' : 'check'}}" bindtap="personAction">{{item.checkedInAt ? '撤销签到' : '补签'}}</text>
+      <text class="d-action" wx:if="{{canManageActivity && !invite.ended && !invite.cancelled && item.userId !== myUserId}}" data-index="{{index}}" data-action="remove" bindtap="personAction">移除</text>
+    </view>
+  </block>
+  <text wx:if="{{!invite.count}}" class="d-hint">还没有人报名</text>
+</invite-sheet>
+
+<invite-sheet wx:if="{{sheet === 'share'}}" title="分享邀请函" safe="{{safeBottomRpx}}" bindclose="closeSheet">
+  <image class="share-poster" mode="aspectFill" src="{{sharePreviewImageUrl || invite.cover}}"/>
+  <text class="d-title">{{invite.name}}</text><text class="d-text">{{invite.date}} · {{activityTimeText}}</text>
+  <text class="d-hint">{{invite.place}}</text>
+  <view class="d-actions inv-block"><button class="d-primary" open-type="share"><text>分享给微信好友</text></button></view>
+</invite-sheet>
+<invite-sheet wx:if="{{sheet === 'wait'}}" title="我的候补" size="low" safe="{{safeBottomRpx}}" bindclose="closeSheet">
+  <view class="d-confirm"><text class="d-title">第 {{activity.waitPosition}} 位 · 前面还有 {{activity.waitPosition - 1}} 人</text><text class="d-text">候补不占名额。轮到你时，请回到活动确认报名项目。</text></view>
+  <view class="d-actions"><view class="d-primary d-danger" bindtap="leaveQueue"><text>退出候补</text></view></view>
+</invite-sheet>
+<invite-sheet wx:if="{{sheet === 'receipt'}}" title="我的报名" safe="{{safeBottomRpx}}" footer="{{true}}" bindclose="closeSheet">
+  <view class="d-confirm"><text class="d-title">{{receiptTitle}}</text><text class="d-text">{{invite.name}}</text></view>
+  <view class="d-summary"><text class="d-title">{{invite.date}} · {{activityTimeText}}</text><text class="d-text">{{invite.place}}</text><text class="d-hint">{{invite.joined}}</text></view>
+  <view slot="actions" class="d-actions"><view class="d-back" bindtap="closeSheet"><text>返回活动</text></view><button class="d-primary" open-type="share"><text>邀请朋友</text></button></view>
+</invite-sheet>

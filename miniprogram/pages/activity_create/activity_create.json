@@ -6,6 +6,8 @@
   "usingComponents": {
     "create-access-dialog": "../../components/create-access-dialog/index",
     "date-time-picker-sheet": "../../components/date-time-picker-sheet/index",
-    "activity-subitems-editor": "../../components/activity-subitems-editor/index"
+    "activity-subitems-editor": "../../components/activity-subitems-editor/index",
+    "invite-sheet": "../../components/invite-sheet/index",
+    "activity-cover-picker-sheet": "../../components/activity-cover-picker-sheet/index"
   }
 }

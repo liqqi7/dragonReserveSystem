@@ -1,0 +1,46 @@
+<template name="invite-cover">
+  <view class="inv-art">
+    <image wx:if="{{invite.cover}}" class="inv-image" mode="aspectFill" fade-in="{{true}}" src="{{invite.cover}}" data-cover-src="{{invite.cover}}" bindload="onCoverImageLoad" binderror="onCoverImageError" />
+    <view class="inv-shade" style="background-image: {{invite.shade}};"></view>
+  </view>
+</template>
+<template name="invite-front">
+  <view id="qaActivityDetailHero" class="inv-heading">
+    <text class="inv-status">{{invite.status}}</text>
+    <text class="inv-title">{{invite.name}}</text>
+  </view>
+  <view wx:if="{{!invite.ended && !invite.cancelled}}" class="detail-panel">
+    <view class="glass inv-row inv-calendar" bindtap="openLocation">
+      <view class="inv-date"><text class="inv-month">{{invite.month}} 月</text><text class="inv-day">{{invite.day}}</text></view>
+      <view class="inv-grow">
+        <text class="inv-strong">{{invite.when}}</text>
+        <view class="inv-row inv-location"><image class="inv-mini" src="/images/icon-home-card-location.svg"/><text class="inv-place inv-grow" overflow="ellipsis" max-lines="1">{{invite.place}}</text></view>
+      </view><text class="inv-chevron">›</text>
+    </view>
+    <view class="glass inv-message">
+      <view class="inv-row inv-center">
+        <image class="inv-host" mode="aspectFill" src="{{invite.hostAvatar}}"/>
+        <text class="inv-body" overflow="ellipsis" max-lines="1">{{invite.hostName}}</text>
+        <text class="inv-small inv-cream">邀请你</text>
+      </view>
+      <text class="inv-note">{{invite.remark}}</text>
+    </view>
+    <block wx:if="{{invite.projects.length}}">
+      <view class="inv-row inv-section"><text class="inv-section-title">报名项目</text><text class="inv-small inv-cream">可多选</text></view>
+      <view class="inv-grid" id="optionalProjects">
+        <view wx:for="{{invite.projects}}" wx:key="id" class="glass inv-project {{item.mine ? 'inv-joined' : ''}}" data-id="{{item.id}}" bindtap="openProjectMembers">
+          <view class="inv-row"><text class="inv-strong inv-grow" overflow="ellipsis" max-lines="1">{{item.name}}</text><text class="inv-chevron">{{item.mine ? '✓' : '›'}}</text></view>
+          <text class="inv-time">{{item.time}}</text>
+          <view class="inv-track"><view class="inv-fill" style="width: {{item.percent}}%;"></view></view>
+          <view class="inv-row"><text class="inv-small">{{item.current_participants}} / {{item.max_participants}} 人</text><text class="inv-small inv-cream">{{item.remaining ? '剩 ' + item.remaining + ' 席' : '满员'}}</text></view>
+        </view>
+      </view>
+    </block>
+    <view class="glass inv-members" bindtap="openParticipantsDrawer">
+      <text class="inv-body">{{invite.count ? invite.count + (invite.capacity ? ' / ' + invite.capacity : '') + ' 人已报名' : '邀请朋友一起参加'}}{{invite.capacity ? (invite.free ? '  ·  剩 ' + invite.free + ' 席' : '  ·  已满员') : ''}}</text>
+      <view wx:if="{{invite.count}}" class="inv-faces">
+        <image class="inv-face" wx:for="{{invite.people}}" wx:key="id" src="{{item.avatarUrl}}" mode="aspectFill"/>
+      </view><text class="inv-more">›</text>
+    </view>
+  </view>
+</template>

@@ -1,9 +1,12 @@
 """Cover-aware activity endpoints for the new client."""
 
+import json
 import mimetypes
+from uuid import uuid4
 
 from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.utils.activity_status import NOT_STARTED
@@ -15,7 +18,11 @@ from app.api.deps import (
     require_activity_signup_permission,
 )
 from app.core.database import get_db
-from app.core.exceptions import PermissionDeniedError
+from app.core.exceptions import PermissionDeniedError, ValidationAppError
+from app.models.activity import ActivityDraft
+from app.schemas.activity_v2 import AnnouncementInput, VoteInput
+from app.services import invitation_service as invitations
+from app.utils.activity_status import TERMINAL_ACTIVITY_STATUSES
 from app.core.config import get_settings
 from app.models import Activity, ActivityParticipant, User
 from app.schemas.activity import (
@@ -44,6 +51,7 @@ from app.services.activity_service import (
     checkin_activity,
     get_activity_by_id,
     list_activities,
+    lock_activity,
     remove_participant,
     signup_activity,
     update_activity,
@@ -142,6 +150,8 @@ def get_activity_v2(
     payload = _response(activity, request, _).model_dump()
     return ActivityDetailV2Response(
         **payload,
+        **invitations.details(db, activity, _),
+        checkin_radius_meters=settings.checkin_radius_meters,
         weather=get_activity_weather_snapshot(db, activity.id),
     )
 
@@ -155,14 +165,17 @@ def post_activity_v2(
     current_user: User = Depends(require_activity_create_permission),
 ) -> ActivityV2Response:
     activity = Activity(
-        **payload.model_dump(exclude={"sub_items"}),
+        **payload.model_dump(exclude={"sub_items", "poll"}),
         status=NOT_STARTED,
         created_by=current_user.id,
     )
-    db.add(activity)
-    db.flush()
     _sync_activity_status(activity, _app_now())
     replace_sub_items(activity, [item.model_dump() for item in payload.sub_items])
+    if payload.poll:
+        invitations.configure_poll(activity, payload.poll.model_dump())
+    invitations.validate_schedule(activity)
+    db.add(activity)
+    db.flush()
     if not activity.sub_items:
         db.add(
             ActivityParticipant(
@@ -199,7 +212,8 @@ def post_signup_v2(
     current_user: User = Depends(require_activity_signup_permission),
 ) -> ActivitySignupResponse:
     activity = get_activity_by_id(db, activity_id)
-    participant = signup_activity(db, activity, current_user, payload.sub_item_ids if payload else None)
+    participant = signup_activity(db, activity, current_user, payload.sub_item_ids if payload else None,
+                                  note=payload.note if payload else "")
     return ActivitySignupResponse(
         activity_id=activity.id,
         participant_id=participant.id,
@@ -301,3 +315,71 @@ def delete_manager_checkin_participant_v2(
         current_user,
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch("/activities/{activity_id}/signup", response_model=ActivitySignupResponse)
+def change_signup(activity_id: int, payload: ActivitySignupRequest, db: Session = Depends(get_db),
+                  user: User = Depends(require_activity_signup_permission)):
+    activity = get_activity_by_id(db, activity_id)
+    participant = signup_activity(db, activity, user, payload.sub_item_ids, note=payload.note, changing=True)
+    return ActivitySignupResponse(activity_id=activity_id, participant_id=participant.id,
+                                  status="signed_up", sub_item_ids=participant.sub_item_ids)
+
+
+@router.put("/activities/{activity_id}/announcement")
+def publish_notice(activity_id: int, payload: AnnouncementInput, db: Session = Depends(get_db),
+                   user: User = Depends(get_current_user)):
+    activity = lock_activity(db, get_activity_by_id(db, activity_id))
+    _require_activity_manager(activity, user)
+    if activity.status in TERMINAL_ACTIVITY_STATUSES:
+        raise ValidationAppError("活动已结束")
+    activity.announcement = {**payload.model_dump(), "published_at": _app_now().isoformat()}
+    db.commit()
+    return activity.announcement
+
+
+@router.post("/activities/{activity_id}/vote")
+def cast_vote(activity_id: int, payload: VoteInput, db: Session = Depends(get_db),
+              user: User = Depends(require_activity_signup_permission)):
+    activity = lock_activity(db, get_activity_by_id(db, activity_id))
+    invitations.vote(activity, user, payload)
+    db.commit()
+    return {"option": payload.option}
+
+
+@router.put("/activities/{activity_id}/waitlist", status_code=204)
+def join_queue(activity_id: int, db: Session = Depends(get_db),
+               user: User = Depends(require_activity_signup_permission)):
+    activity = lock_activity(db, get_activity_by_id(db, activity_id))
+    invitations.set_waiting(db, activity, user, True)
+    db.commit()
+
+
+@router.delete("/activities/{activity_id}/waitlist", status_code=204)
+def leave_queue(activity_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    activity = lock_activity(db, get_activity_by_id(db, activity_id))
+    invitations.set_waiting(db, activity, user, False)
+    db.commit()
+
+
+@router.get("/activity-draft")
+def read_draft(db: Session = Depends(get_db), user: User = Depends(require_activity_create_permission)):
+    draft = db.get(ActivityDraft, user.id)
+    return {"form": draft.form, "revision": draft.revision} if draft else {}
+
+
+@router.put("/activity-draft")
+def store_draft(form: dict, db: Session = Depends(get_db), user: User = Depends(require_activity_create_permission)):
+    if len(json.dumps(form)) > 16000:
+        raise ValidationAppError("草稿过大")
+    db.merge(ActivityDraft(user_id=user.id, form=form, revision=uuid4().hex))
+    db.commit()
+    return read_draft(db, user)
+
+
+@router.delete("/activity-draft/{revision}", status_code=204)
+def delete_draft(revision: str, db: Session = Depends(get_db), user: User = Depends(require_activity_create_permission)):
+    draft = db.scalar(select(ActivityDraft).where(ActivityDraft.user_id == user.id).with_for_update())
+    if draft and draft.revision == revision:
+        db.delete(draft)
+        db.commit()

@@ -10,8 +10,11 @@ function formatDateLabel(dateValue, timeValue) {
   return `${String(dateValue).replace(/-/g, "/")} ${timeValue}`;
 }
 
+const { editor } = require("../../utils/inviteEditor");
 Page({
+  ...editor,
   data: {
+    sheet: "", preview: false, invite: {}, safeBottomRpx: 0,
     loading: true,
     saving: false,
     form: {},
@@ -48,6 +51,7 @@ Page({
       return;
     }
     this.onResize();
+    this._openQuota = options.quota === "1";
     this.setData({activityId});
     const channel = this.getOpenerEventChannel && this.getOpenerEventChannel();
     if (channel && typeof channel.on === "function") {
@@ -67,7 +71,7 @@ Page({
   },
   onResize() {
     const info = getWindowInfoCompat();
-    this.setData({statusBarHeight: info.statusBarHeight || 20,
+    this.setData({safeBottomRpx: getBottomSafeAreaRpx(), statusBarHeight: info.statusBarHeight || 20,
       footerSafeAreaRpx: this.renderer === "webview" ? getBottomContentInsetRpx() : Math.max(0, getBottomSafeAreaRpx() - 9.62)});
   },
 
@@ -76,6 +80,8 @@ Page({
   },
 
   applyActivity(activity) {
+    this._profile = app.globalData.userProfile;
+    this._source = activity;
     const form = buildEditForm(activity);
     const participantCount = Array.isArray(activity.participants)
       ? activity.participants.length
@@ -99,11 +105,17 @@ Page({
       coverImageFallbackTried: false,
       participantCount,
       minParticipants,
-      locationDisabled: (activity.checkinCount || 0) > 0,
+      locationDisabled: !!activity.checkinCount || !!activity.participants?.some(p => p.checkedInAt),
       loading: false,
       startLabel: formatDateLabel(form.startDate, form.startTime),
       endLabel: formatDateLabel(form.endDate, form.endTime)
     });
+    this._initialForm = JSON.stringify(form);
+    this.rebuild();
+    if (this._openQuota) {
+      this._openQuota = false;
+      this.editSection({ currentTarget: { dataset: { section: "quota" } } });
+    }
   },
 
   loadActivity(activityId) {
@@ -181,6 +193,7 @@ Page({
       coverImageFallbackTried: false,
       coverPickerVisible: false
     });
+    this.rebuild();
   },
 
   onCoverImageLoad(e) {
@@ -197,6 +210,7 @@ Page({
     const thumbnailUrl = this.data.selectedCover.thumbnailUrl || "";
     if (!this.data.coverImageFallbackTried && thumbnailUrl && thumbnailUrl !== this.data.coverImageSrc) {
       this.setData({
+        "invite.cover": thumbnailUrl,
         coverImageSrc: thumbnailUrl,
         coverImageMounted: true,
         coverImageFallbackTried: true
@@ -244,7 +258,7 @@ Page({
 
 
   onSubItemsChange(e) {
-    const maxParticipants = Number(this.data.form.maxParticipants) || 12;
+    const maxParticipants = this.data.form.limitEnabled === false ? 999 : Number(this.data.form.maxParticipants) || 12;
     this.setData({
       "form.subItemsEnabled": Boolean(e.detail.enabled),
       "form.subItems": normalizeSubItems(e.detail.items, maxParticipants)
@@ -253,7 +267,9 @@ Page({
 
   saveActivity() {
     if (this.data.loading || this.data.saving) return;
-    const result = validateActivityForm(this.data.form, { mode: "edit", participantCount: this.data.participantCount });
+    const result = validateActivityForm(this.data.form, {
+      mode: "edit", participantCount: this.data.participantCount, existingPoll: this._source?.poll
+    });
     if (!result.ok) {
       wx.showToast({ title: result.message, icon: "none" });
       return;
@@ -268,34 +284,8 @@ Page({
       .catch(error => {
         if (this._unloaded) return;
         logPageError("save_activity_edit", error);
-        this.setData({ saving: false });
-        wx.showToast({ title: (error && error.message) || "保存失败，请重试", icon: "none" });
+        this.setData({ saving: false, sheet: "error", saveError: error.message || "保存失败，请重试" });
       });
   },
 
-  cancelActivity() {
-    if (this.data.loading || this.data.saving) return;
-    wx.showModal({
-      title: "取消活动",
-      content: "确定要取消这个活动吗？",
-      confirmText: "确定取消",
-      confirmColor: "#FF9800",
-      success: result => {
-        if (!result.confirm) return;
-        this.setData({ saving: true });
-        activityService.cancelActivity(this.data.activityId)
-          .then(() => {
-            if (this._unloaded) return;
-            wx.showToast({ title: "已取消活动", icon: "success" });
-            wx.navigateBack();
-          })
-          .catch(error => {
-            if (this._unloaded) return;
-            logPageError("cancel_activity", error);
-            this.setData({ saving: false });
-            wx.showToast({ title: (error && error.message) || "操作失败", icon: "none" });
-          });
-      }
-    });
-  }
 });

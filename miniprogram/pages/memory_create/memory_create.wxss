@@ -1,3 +1,4 @@
+@import "../../styles/inviteForms.wxss";
 @import "../../styles/formControls.wxss";
 @import "../../styles/memory.wxss";
 @import "../../styles/memorySheet.wxss";
@@ -9,7 +10,7 @@
   flex-direction: column;
   align-items: center;
   gap: 23.08rpx;
-  margin-bottom: 116.53846rpx;
+  margin-bottom: 42rpx;
 }
 .memory-intro + .memory-field {
   margin-top: 0;

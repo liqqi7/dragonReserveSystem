@@ -32,9 +32,9 @@ const expected = {
     },
     ".cover-sheet-header": {
       "width": "100%",
-      "height": "107.69rpx",
+      "height": "76.92rpx",
       "flex": "none",
-      "padding": "0 38.46rpx",
+      "padding": "0 34.62rpx",
       "display": "flex",
       "align-items": "center",
       "justify-content": "space-between",
@@ -42,7 +42,7 @@ const expected = {
     },
     ".cover-sheet-title": {
       "color": "#000000",
-      "font-size": "30.77rpx",
+      "font-size": "38.46rpx",
       "line-height": "42.31rpx",
       "font-weight": "600"
     },
@@ -91,7 +91,7 @@ const expected = {
       "right": "0",
       "bottom": "0",
       "left": "0",
-      "background": "rgba(21, 21, 31, 0.4)",
+      "background": "rgba(0, 0, 0, 0.4)",
       "opacity": "0",
       "transition": "opacity 220ms ease-out"
     },

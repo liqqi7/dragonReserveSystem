@@ -21,6 +21,7 @@ from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError, ValidationAppError
 from app.models import Activity, ActivityParticipant, User
 from app.models.activity import ActivitySubItem, ActivityParticipantSubItem
+from app.services import invitation_service as invitations
 from app.services.activity_weather_service import invalidate_weather_snapshot
 from app.schemas.activity import ActivityCheckinRequest
 from app.schemas.activity_v2 import ActivityUpdateV2Request
@@ -57,7 +58,7 @@ def _find_participant(
 def get_activity_by_id(db: Session, activity_id: int) -> Activity:
     """Fetch an activity with participants."""
 
-    activity = db.scalar(_get_activity_query().where(Activity.id == activity_id))
+    activity = db.scalar(_get_activity_query().where(Activity.id == activity_id).execution_options(populate_existing=True))
     if activity is None:
         raise NotFoundError("Activity not found")
     if _persist_activity_status(db, activity, _app_now()):
@@ -144,7 +145,27 @@ def update_activity(
     if activity.status in TERMINAL_ACTIVITY_STATUSES and not is_admin:
         raise ValidationAppError("Terminal activities cannot be edited")
 
+    try:
+        _apply_activity_changes(db, activity, payload)
+    except (ValidationAppError, ConflictError):
+        # Release the row locks and discard partial project edits on rejected changes.
+        db.rollback()
+        raise
+
+    db.add(activity)
+    db.commit()
+    db.refresh(activity)
+    return get_activity_by_id(db, activity.id)
+
+
+def _apply_activity_changes(db: Session, activity: Activity, payload: ActivityUpdateV2Request) -> None:
     data = payload.model_dump(exclude_unset=True)
+    if any(p.checked_in_at for p in activity.participants) and any(
+        key.startswith("location_") and value != getattr(activity, key) for key, value in data.items()
+    ):
+        raise ValidationAppError("已有签到记录，不能修改集合地点")
+    change_poll = "poll" in data
+    poll = data.pop("poll", None)
     sub_items = data.pop("sub_items", None)
     if sub_items is not None:
         replace_sub_items(activity, sub_items)
@@ -162,14 +183,14 @@ def update_activity(
     if to_app_naive(activity.end_time) <= to_app_naive(activity.start_time):
         raise ValidationAppError("end_time must be later than start_time")
 
+    if change_poll:
+        if activity.status in TERMINAL_ACTIVITY_STATUSES:
+            raise ValidationAppError("活动已结束，不能修改投票")
+        invitations.configure_poll(activity, poll)
+    invitations.validate_schedule(activity)
     _sync_activity_status(activity, _app_now())
     if weather_source_changed:
         invalidate_weather_snapshot(db, activity)
-
-    db.add(activity)
-    db.commit()
-    db.refresh(activity)
-    return get_activity_by_id(db, activity.id)
 
 
 def cancel_activity(db: Session, activity: Activity, actor: User | None = None) -> Activity:
@@ -236,17 +257,21 @@ def replace_sub_items(activity: Activity, items: list[dict]) -> None:
         item = existing.get(data.get("id")) or ActivitySubItem()
         item.name = data["name"]
         item.max_participants = data["max_participants"]
+        if "start_time" in data or "end_time" in data:
+            item.start_time = to_app_naive(data.get("start_time"))
+            item.end_time = to_app_naive(data.get("end_time"))
         item.sort_order = index
         replacement.append(item)
     activity.sub_items = replacement
 
 
-def signup_activity(db: Session, activity: Activity, user: User, sub_item_ids: list[int] | None = None) -> ActivityParticipant:
+def signup_activity(db: Session, activity: Activity, user: User, sub_item_ids: list[int] | None = None,
+                    *, note: str = "", changing: bool = False) -> ActivityParticipant:
     """Register once for the entire activity; selected projects are atomic."""
 
     for attempt in range(2):
         try:
-            participant = _signup_once(db, activity, user, sub_item_ids)
+            participant = _signup_once(db, activity, user, sub_item_ids, note, changing)
             break
         except OperationalError as exc:
             if exc.orig.args[:1] != (1213,):
@@ -259,7 +284,8 @@ def signup_activity(db: Session, activity: Activity, user: User, sub_item_ids: l
     return participant
 
 
-def _signup_once(db: Session, activity: Activity, user: User, sub_item_ids: list[int] | None) -> ActivityParticipant:
+def _signup_once(db: Session, activity: Activity, user: User, sub_item_ids: list[int] | None,
+                 note: str, changing: bool) -> ActivityParticipant:
     activity = lock_activity(db, activity)
     if activity.status in TERMINAL_ACTIVITY_STATUSES:
         message = "Activity has been cancelled" if activity.status == CANCELLED else f"活动{activity.status}"
@@ -273,10 +299,12 @@ def _signup_once(db: Session, activity: Activity, user: User, sub_item_ids: list
         raise ValidationAppError("Signup deadline has passed")
 
     existing = next((participant for participant in activity.participants if participant.user_id == user.id), None)
-    if existing is not None:
+    if changing and (not existing or existing.checked_in_at):
+        raise ConflictError("报名不存在或已签到")
+    if existing is not None and not changing:
         raise ConflictError("You have already signed up for this activity")
 
-    if activity.max_participants is not None:
+    if not existing and activity.max_participants is not None:
         participant_count = len(activity.participants)
         if participant_count >= activity.max_participants:
             raise ValidationAppError("报名失败，活动参与人数已达上限")
@@ -287,20 +315,28 @@ def _signup_once(db: Session, activity: Activity, user: User, sub_item_ids: list
         raise ValidationAppError("子项目选择无效")
     if available and not selected:
         raise ValidationAppError("请至少选择一个子项目")
-    for item_id in selected:
+    previous = set(existing.sub_item_ids) if existing else set()
+    additions = [item_id for item_id in selected if item_id not in previous]
+    for item_id in additions:
         item = available[item_id]
         if item.current_participants >= item.max_participants:
             raise ValidationAppError("所选子项目已满员")
 
-    participant = ActivityParticipant(
-        activity_id=activity.id,
-        user_id=user.id,
-        display_nickname=user.nickname,
-        display_avatar_url=user.avatar_url,
-    )
-    db.add(participant)
+    if existing:
+        participant = existing
+        for link in list(existing.sub_item_associations):
+            if link.sub_item_id not in selected:
+                db.delete(link)
+    else:
+        invitations.reserve_turn(db, activity, user)
+        participant = ActivityParticipant(
+            activity_id=activity.id, user_id=user.id,
+            display_nickname=user.nickname, display_avatar_url=user.avatar_url,
+        )
+        db.add(participant)
+    participant.signup_note = note.strip()
     db.flush()
-    for item_id in selected:
+    for item_id in additions:
         db.add(ActivityParticipantSubItem(activity_id=activity.id, participant_id=participant.id,
                                           sub_item_id=item_id, user_id=user.id))
     db.commit()
@@ -333,6 +369,7 @@ def remove_participant(
     if not is_activity_manager and deadline and _app_now() >= deadline:
         raise ValidationAppError("Signup deadline has passed; contact an admin to remove this signup")
 
+    invitations.preserve_closed_poll(activity)
     db.delete(participant)
     db.commit()
 

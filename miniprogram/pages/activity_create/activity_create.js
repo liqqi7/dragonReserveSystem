@@ -1,44 +1,48 @@
 const app = getApp();
 const activityService = require("../../services/activity");
 const { logPageError } = require("../../services/logger");
-const { buildCreateForm, validateActivityForm, buildActivityPayload, normalizeSubItems } = require("../../utils/activityForm");
+const { emptyCreateForm, dateParts, toLocalDateTime, validateActivityForm, buildActivityPayload, normalizeSubItems } = require("../../utils/activityForm");
 const { getWindowInfoCompat, getBottomSafeAreaRpx, getBottomContentInsetRpx } = require("../../utils/safeArea");
 const { createHomeCardMediaLoader } = require("../../utils/homeCardMediaLoader");
 const { prepareHomeImage, invalidateHomeImageCache } = require("../../utils/homeImagePreparation");
-const CATEGORIES = ["派对", "运动", "外出", "游戏", "电影", "生日", "吃饭", "杂项"];
+const CATEGORIES = ["推荐", "派对", "运动", "外出", "游戏", "电影", "生日", "吃饭", "杂项"];
 
 const STEP_TRANSITION_DURATION = 320;
 const SUBITEMS_LAYOUT_ANIMATION_MS = 360;
+const { editor } = require("../../utils/inviteEditor");
 Page({
+  ...editor,
   data: {
-    step: 1, form: {}, covers: [], galleryPages: [], galleryCurrent: 0, categories: CATEGORIES, category: CATEGORIES[0],
+    sheet: "", preview: false, invite: {}, safeBottomRpx: 0,
+    minParticipants: 3, step: 1, form: {}, covers: [], galleryPages: [], galleryCurrent: 0, categories: CATEGORIES, category: CATEGORIES[0],
     loadingCovers: true, coverError: "", coverImageStates: {}, coverImagePaths: {}, coverSkeletonShimmerRunning: false, submitting: false, pickerVisible: false,
     pickerTarget: "start", pickerValue: "", statusBarHeight: 20, footerSafeAreaRpx: 7.69, startDateDisplay: "", endDateDisplay: "",
     leavingStep: 0, leavingScrollTop: 0, stepTransitioning: false, stepTransitionDirection: "forward", remarkComposing: false, subItemsClosing: false,
-    titles: ["选择活动封面", "活动基本信息", "活动细节安排"],
-    subtitles: ["都是成年人了，请减少二次元图片的使用", "取个正经名字吧，求求你了", "工作日出去玩的话别让我知道"]
+    draftOpen: false, coverPickerVisible: false
   },
-  onLoad() {
+  onLoad(options = {}) {
     this._unloaded = false;
+    this._profile = app.globalData.userProfile;
     const token = app.globalData.accessToken || wx.getStorageSync("accessToken");
     if (!app.globalData.isAuthenticated || !token || !["user", "admin"].includes(app.globalData.userRole)) {
       wx.navigateBack(); return;
     }
     this.onResize();
-    const initialForm = { ...buildCreateForm(), startDate: "", startTime: "", endDate: "", endTime: "", maxParticipants: 16 };
+    const initialForm = emptyCreateForm();
     this.setData({
       form: initialForm,
       startDateDisplay: String(initialForm.startDate || "").replace(/-/g, "/"),
       endDateDisplay: String(initialForm.endDate || "").replace(/-/g, "/")
     });
     this.loadCovers();
+    if (options.copy) this.copyFrom(options.copy);
   },
   onReady() {
     this.configureCategoryScroller();
   },
   onResize() {
     const info = getWindowInfoCompat();
-    this.setData({statusBarHeight: info.statusBarHeight || 20,
+    this.setData({safeBottomRpx: getBottomSafeAreaRpx(), statusBarHeight: info.statusBarHeight || 20,
       footerSafeAreaRpx: this.renderer === "webview" ? getBottomContentInsetRpx() :
         Math.round((getBottomSafeAreaRpx() + 7.69) * 100) / 100});
   },
@@ -82,6 +86,7 @@ Page({
         return states;
       }, {});
       this.setData({ covers, coverImageStates, loadingCovers: false });
+      if (this.data.step === 2) this.rebuild();
       this.filterCovers();
     }).catch(() => {
       if (!this._unloaded) this.setData({ loadingCovers: false, coverError: "封面加载失败，点击重试" });
@@ -89,17 +94,17 @@ Page({
   },
   categoryTap(e) { this.setData({ category: e.currentTarget.dataset.category }); this.filterCovers(); },
   filterCovers() {
-    const covers = this.data.covers.filter(item => item.categories.includes(this.data.category));
+    const covers = this.data.covers.filter(item => this.data.category === "推荐" || item.categories.includes(this.data.category));
     const columns = [];
-    for (let i = 0; i < covers.length; i += 2) {
-      columns.push({ id: covers[i].id, items: covers.slice(i, i + 2) });
+    for (let i = 0; i < covers.length; i += 3) {
+      columns.push({ id: covers[i].id, items: covers.slice(i, i + 3) });
     }
-    // One native swiper item owns two vertical columns: exactly four covers per swipe.
+    // One native swiper item owns three columns of three cover thumbnails.
     // Keep an explicit stable id: an array used as wx:key is not stable in Glass Esel and
     // can cause adjacent swiper items to be reused or overlapped.
     const galleryPages = [];
-    for (let i = 0; i < columns.length; i += 2) {
-      const pageColumns = columns.slice(i, i + 2);
+    for (let i = 0; i < columns.length; i += 3) {
+      const pageColumns = columns.slice(i, i + 3);
       galleryPages.push({
         id: pageColumns.map(column => column.id).join("-"),
         columns: pageColumns
@@ -176,6 +181,14 @@ Page({
     this.updateCoverImageState(e.currentTarget.dataset.id, "loaded");
   },
   onCoverImageError(e) {
+    const source = e.currentTarget.dataset.coverSrc;
+    if (source) {
+      const selected = this.data.covers.find(item => item.id === this.data.form.activityCoverId);
+      if (source === this.data.invite.cover && selected?.thumbnailUrl && source !== selected.thumbnailUrl) {
+        this.setData({ "invite.cover": selected.thumbnailUrl });
+      }
+      return;
+    }
     const id = e.currentTarget.dataset.id;
     const cover = this.data.covers.find(item => item.id === id);
     if (!cover || !this._coverImageLoader) {
@@ -212,7 +225,19 @@ Page({
       this.setData({ galleryCurrent: current }, () => this.prepareCoverImages());
     }
   },
-  chooseCover(e) { this.setData({ "form.activityCoverId": e.currentTarget.dataset.id }); },
+  chooseCover(e) {
+    const id = e.currentTarget.dataset.id;
+    this.setData({ "form.activityCoverId": id, selectedArt: this.data.covers.find(item => item.id === id) });
+  },
+  openCoverPicker() { this.setData({ coverPickerVisible: true }); },
+  closeCoverPicker() { this.setData({ coverPickerVisible: false }); },
+  confirmCoverPicker(e) {
+    if (!e.detail.id) return;
+    this._draftImage = e.detail.imageUrl || e.detail.image_url;
+    this.setData({ "form.activityCoverId": e.detail.id, coverPickerVisible: false });
+    this.rebuild();
+  },
+  stepQuota(e) { this.stepCapacity(e); },
   input(e) {
     const field = e.currentTarget.dataset.field;
     if (!["name", "remark"].includes(field)) return;
@@ -253,7 +278,7 @@ Page({
     });
   },
   onSubItemsChange(e) {
-    const maxParticipants = Number(this.data.form.maxParticipants) || 12;
+    const maxParticipants = this.data.form.limitEnabled === false ? 999 : Number(this.data.form.maxParticipants) || 12;
     const enabled = Boolean(e.detail.enabled);
     const closing = !enabled && Boolean(this.data.form.subItemsEnabled);
     clearTimeout(this._subItemsLayoutTimer);
@@ -276,8 +301,29 @@ Page({
   },
   closePicker() { this.setData({ pickerVisible: false }); },
   confirmPicker(e) {
-    const target = this.data.pickerTarget;
-    this.setData({ [`form.${target}Date`]: e.detail.dateValue, [`form.${target}Time`]: e.detail.timeValue, [`${target}DateDisplay`]: String(e.detail.dateValue || "").replace(/-/g, "/"), pickerVisible: false });
+    const { dateValue, timeValue } = e.detail;
+    const { pickerTarget, form } = this.data;
+    const chosen = toLocalDateTime(dateValue, timeValue);
+    if (!chosen) return;
+    const patch = { pickerVisible: false };
+    const setTime = (target, date, time) => {
+      patch["form." + target + "Date"] = date;
+      patch["form." + target + "Time"] = time;
+      patch[target + "DateDisplay"] = date.replace(/-/g, "/");
+    };
+    setTime(pickerTarget, dateValue, timeValue);
+    if (pickerTarget === "start") {
+      // The flag belongs to the draft so cancelling the sheet also rolls it back.
+      const end = toLocalDateTime(form.endDate, form.endTime);
+      if (!form.endManuallySet || !end || end <= chosen) {
+        const next = dateParts(new Date(chosen.getTime() + 60 * 60 * 1000));
+        setTime("end", next.date, next.time);
+        patch["form.endManuallySet"] = false;
+      }
+    } else {
+      patch["form.endManuallySet"] = true;
+    }
+    this.setData(patch);
   },
   backHome() {
     if (this.data.submitting) return;
@@ -318,14 +364,11 @@ Page({
     const form = this.data.form;
     if (this.data.step === 1) {
       if (!form.activityCoverId) return;
+      this._initialForm = JSON.stringify(form);
+      this.rebuild();
       this.goToStep(2); return;
     }
-    if (this.data.step === 2) {
-      if (!String(form.name || "").trim() || !String(form.remark || "").trim()) {
-        wx.showToast({ title: "请填写活动名称和备注", icon: "none" }); return;
-      }
-      this.goToStep(3); return;
-    }
+    if (!this.data.preview) return this.previewInvite();
     const result = validateActivityForm(form, { mode: "create" });
     if (!result.ok) { wx.showToast({ title: result.message, icon: "none" }); return; }
     this.setData({ submitting: true });
@@ -334,6 +377,7 @@ Page({
     return request.then(activity => {
       if (this._unloaded) return;
       this._submissionSucceeded = true;
+      if (this._draftRevision) activityService.deleteDraft(this._draftRevision).catch(error => logPageError("clear_published_draft", error));
       this._submissionResult = { success: true, activity };
       this.finishSubmission();
     }, error => {
@@ -368,8 +412,9 @@ Page({
     const currentPages = getCurrentPages();
     if (this._unloaded || this._pageVisible === false || currentPages[currentPages.length - 1] !== this) return;
     wx.showToast({ title: "发布成功", icon: "success" });
-    wx.navigateBack();
+    wx.redirectTo({
+      url: "/pages/activity_detail/activity_detail?published=1&id=" + encodeURIComponent(result.activity.id),
+      fail: () => wx.navigateBack()
+    });
   }
 });
-
-

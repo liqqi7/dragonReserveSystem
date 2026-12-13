@@ -67,11 +67,53 @@ class ActivityV2Response(BaseModel):
     activity_cover: Optional[ActivityCoverArtworkResponse] = None
 
 
+class PollInput(BaseModel):
+    question: str = Field(min_length=1, max_length=80)
+    options: list[str] = Field(min_length=2, max_length=6)
+    deadline: datetime
+
+    @field_validator("options")
+    @classmethod
+    def options_valid(cls, options):
+        values = [v.strip() for v in options]
+        if len(set(values)) != len(values) or any(not v or len(v) > 40 for v in values):
+            raise ValueError("投票选项需各不相同，限 1 到 40 字")
+        return values
+
+    @field_validator("question")
+    @classmethod
+    def question_valid(cls, value):
+        return _validate_required_text(value, "question")
+
+
+class AnnouncementInput(BaseModel):
+    title: str = Field(min_length=1, max_length=40)
+    body: str = Field(min_length=1, max_length=200)
+
+    @field_validator("title", "body")
+    @classmethod
+    def nonempty(cls, value, info):
+        return _validate_required_text(value, info.field_name)
+
+
+class VoteInput(BaseModel):
+    option: int = Field(ge=0, le=5)
+    revision: str = Field(min_length=1, max_length=64)
+
+
 class ActivityDetailV2Response(ActivityV2Response):
     weather: ActivityWeatherResponse
+    host: dict
+    announcement: Optional[dict] = None
+    poll: Optional[dict] = None
+    signup_notes: dict[int, str] = Field(default_factory=dict)
+    waitlist_count: int = 0
+    waitlist_position: Optional[int] = None
+    checkin_radius_meters: int
 
 
 class ActivityCreateV2Request(BaseModel):
+    poll: Optional[PollInput] = None
     sub_items: list[ActivitySubItemInput] = Field(default_factory=list, max_length=4)
     model_config = ConfigDict(extra="forbid")
 
@@ -112,6 +154,7 @@ class ActivityCreateV2Request(BaseModel):
 
 
 class ActivityUpdateV2Request(BaseModel):
+    poll: Optional[PollInput] = None
     sub_items: list[ActivitySubItemInput] = Field(default_factory=list, max_length=4)
     model_config = ConfigDict(extra="forbid")
 

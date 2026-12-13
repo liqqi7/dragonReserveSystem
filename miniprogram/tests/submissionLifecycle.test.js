@@ -17,6 +17,7 @@ function createFixture(name) {
     hideLoading: () => ui.push({ type: "hideLoading" }),
     showToast: value => ui.push({ type: "toast", value }),
     navigateBack: () => ui.push({ type: "navigateBack" }),
+    redirectTo: ({ url }) => ui.push({ type: "redirect", url }),
     getLocation: options => locations.push(options),
     chooseLocation: options => locations.push(options)
   };
@@ -57,7 +58,7 @@ function createFixture(name) {
     ...definition,
     data: {
       ...structuredClone(definition.data),
-      step: 3,
+      step: 2, preview: true,
       form: { name: "Test activity" },
       activityId: "activity-1",
       activityLatitude: 30,
@@ -99,15 +100,15 @@ for (const name of ["activity_create", "checkin_map"]) {
     }
     h.requests[0].resolve({ id: "activity-1" });
     await pending;
-    assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 1);
-    assert.equal(h.ui.filter(call => call.type === "toast").length, 1);
+    assertCompletion(h, name);
+    assert.equal(h.ui.filter(call => call.type === "toast").length, name === "activity_create" ? 1 : 0);
     assert.equal(h.page.data.submitting, false);
     assert.deepEqual(h.invalidated, { list: 1 });
     if (name === "activity_create") assert.deepEqual(h.events, [["activityCreated", { id: "activity-1" }]]);
     h.submit();
     h.page.onShow();
     assert.equal(h.requests.length, 1, "a completed POST must never be resubmitted");
-    assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 1);
+    assertCompletion(h, name);
   });
 
   test(`${name}: success after system back updates caches without UI or navigation`, async () => {
@@ -152,7 +153,7 @@ for (const name of ["activity_create", "checkin_map"]) {
     assert.deepEqual(h.ui, [], "onShow alone cannot authorize popping a different top page");
     h.setPages([h.page]);
     h.page.onShow();
-    assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 1);
+    assertCompletion(h, name);
     assert.equal(h.page.data.submitting, false);
   });
 
@@ -168,12 +169,12 @@ for (const name of ["activity_create", "checkin_map"]) {
     h.page.onShow();
     assert.equal(h.page.data.submitting, false);
     assert.equal(h.ui.filter(call => call.type === "toast").at(-1).value.title, "Network failed");
-    assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 0);
+    assert.equal(h.ui.filter(call => ["navigateBack", "redirect"].includes(call.type)).length, 0);
     const retry = h.submit();
     assert.equal(h.requests.length, 2);
     h.requests[1].resolve({ id: "activity-1" });
     await retry;
-    assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 1);
+    assertCompletion(h, name);
   });
 }
 
@@ -185,7 +186,7 @@ test("creation: opener listener failure cannot report a successful POST as faile
   await pending;
   assert.equal(h.logs.length, 1);
   assert.equal(h.ui.filter(call => call.type === "toast").at(-1).value.title, "发布成功");
-  assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 1);
+  assertCompletion(h, "activity_create");
   h.submit();
   assert.equal(h.requests.length, 1);
 });
@@ -196,7 +197,7 @@ test("creation: navigation performed by an opener listener is not immediately po
   const pending = h.submit();
   h.requests[0].resolve({ id: "activity-1" });
   await pending;
-  assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 0);
+  assert.equal(h.ui.filter(call => ["navigateBack", "redirect"].includes(call.type)).length, 0);
   assert.equal(h.ui.filter(call => call.type === "toast").length, 0);
   assert.deepEqual(h.invalidated, { list: 1 });
 });
@@ -222,7 +223,7 @@ test("checkin: returning while the request is pending restores its loading indic
   await pending;
   assert.equal(h.page._submissionLoadingVisible, false);
   assert.equal(h.ui.filter(call => call.type === "hideLoading").length, 1);
-  assert.equal(h.ui.filter(call => call.type === "navigateBack").length, 1);
+  assertCompletion(h, "checkin_map");
 });
 
 test("checkin: late location callbacks do not update an unloaded page", () => {
@@ -247,3 +248,14 @@ test("creation: late cover listing and location callbacks ignore an unloaded pag
   h.locations[0].fail({ errMsg: "chooseLocation:fail" });
   assert.deepEqual(h.ui, []);
 });
+
+
+function assertCompletion(h, name) {
+  const navigations = h.ui.filter(call => ["navigateBack", "redirect"].includes(call.type));
+  if (name === "activity_create") {
+    assert.deepEqual(navigations, [{ type: "redirect", url: "/pages/activity_detail/activity_detail?published=1&id=activity-1" }]);
+  } else {
+    assert.deepEqual(navigations, []);
+    assert.equal(h.page.data.locationState, "success");
+  }
+}

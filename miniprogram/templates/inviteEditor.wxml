@@ -1,0 +1,105 @@
+<import src="./invitation.wxml"/>
+<view class="inv-page composer" style="background-color:{{invite.base}};">
+  <view class="compose-nav" style="padding-top:{{statusBarHeight}}px;">
+    <view class="compose-back" bindtap="editorBack" aria-label="返回"><image class="compose-icon" src="/images/activity-detail-chevron-left.svg" mode="aspectFit"/></view>
+    <text class="inv-section-title">{{preview ? '邀请预览' : (activityId ? '编辑活动' : (copyMode ? '复制活动' : '创建活动'))}}</text>
+  </view>
+  <scroll-view type="list" scroll-y class="compose-scroll" show-scrollbar="{{false}}">
+    <view class="inv-stage" style="background-image:{{invite.background}};">
+      <template is="invite-cover" data="{{invite}}"/>
+      <block wx:if="{{preview}}">
+        <template is="invite-front" data="{{invite}}"/>
+        <view wx:if="{{form.poll || invite.poll}}" class="glass inv-block inv-more-content">
+          <text class="inv-strong">{{form.poll.question || invite.poll.question}}</text>
+          <text wx:for="{{form.poll.options || invite.poll.options}}" wx:key="*this" class="inv-note">{{item}}</text>
+        </view>
+      </block>
+      <view wx:else class="compose-body">
+        <view class="inv-row inv-center"><view class="compose-cover" bindtap="openCoverPicker"><text>更换封面</text></view></view>
+        <view class="inv-row inv-center" data-section="info" bindtap="editSection"><text class="inv-title">{{invite.name}}</text><text class="inv-cream">✎</text></view>
+        <view class="glass compose-fields">
+          <view class="compose-row" data-section="time" bindtap="editSection"><image class="inv-mini" src="/images/icon-home-card-time.svg"/><text class="inv-body inv-grow">{{form.startTime ? invite.date + '  ' + invite.interval : '选择活动时间'}}</text><text class="inv-chevron">›</text></view>
+          <view class="compose-row compose-border" data-section="place" bindtap="editSection"><image class="inv-mini" src="/images/icon-home-card-location.svg"/><text class="inv-grow inv-body" overflow="ellipsis" max-lines="1">{{invite.place}}</text><text class="inv-chevron">›</text></view>
+        </view>
+        <view class="glass inv-message" bindtap="editSection" data-section="info">
+          <view class="inv-row inv-center"><image class="inv-host" src="{{invite.hostAvatar}}" mode="aspectFill"/><text class="inv-body">{{invite.hostName}}的邀请语</text><text class="inv-cream">✎</text></view>
+          <text class="inv-note">{{invite.remark}}</text>
+        </view>
+        <view class="inv-row compose-section"><text class="inv-section-title">报名设置</text><text class="inv-small inv-cream">{{activityId ? '已有 ' + participantCount + ' 人报名' : '发布后可再编辑'}}</text></view>
+        <view class="glass compose-fields">
+          <view class="compose-row" data-section="quota" bindtap="editSection"><text class="inv-body">活动名额</text><text class="inv-body">{{form.limitEnabled ? form.maxParticipants + ' 人' : '不限'}}　›</text></view>
+          <view class="compose-row compose-border" data-section="quota" bindtap="editSection"><text class="inv-body">报名项目</text><text class="inv-body">{{form.subItemsEnabled ? form.subItems.length + ' 项 · 可多选' : '添加项目'}}　›</text></view>
+          <view class="compose-row compose-border" data-section="poll" bindtap="editSection"><text class="inv-body">活动投票</text><text class="compose-poll inv-body" overflow="ellipsis" max-lines="1">{{form.poll.question || invite.poll.question || '添加投票'}}　›</text></view>
+        </view>
+        <text wx:if="{{copyMode}}" class="inv-note">不复制成员、签到记录、投票结果和记忆。请重新确认活动时间。</text>
+      </view>
+    </view>
+  </scroll-view>
+  <view wx:if="{{preview && reviewSummary}}" class="compose-review" style="background-color:{{invite.base}};">
+    <text class="inv-small">{{reviewSummary === '没有修改' ? reviewSummary : '本次修改了' + reviewSummary}}</text>
+  </view>
+  <view class="inv-dock" style="padding-bottom:{{footerSafeAreaRpx}}rpx;background-color:{{invite.base}};">
+    <block wx:if="{{preview}}">
+      <view class="inv-secondary" bindtap="previewBack"><text>继续编辑</text></view>
+      <view class="inv-button" bindtap="publish"><text>{{saving || submitting ? '提交中…' : (activityId ? '保存修改' : '立即发布')}}</text></view>
+    </block>
+    <block wx:else>
+      <view wx:if="{{!activityId}}" class="inv-secondary" bindtap="saveDraft"><text>{{copyMode ? '创建新草稿' : '存草稿'}}</text></view>
+      <view wx:else class="inv-secondary" bindtap="previewInvite"><text>预览</text></view>
+      <view wx:if="{{activityId}}" class="inv-button" bindtap="reviewChanges"><text>核对修改</text></view>
+      <view wx:else class="inv-button" bindtap="previewInvite"><text>预览邀请函</text></view>
+    </block>
+  </view>
+</view>
+<view wx:if="{{coverPickerVisible}}" class="edit-cover-picker-host">
+<activity-cover-picker-sheet embedded="{{true}}" visible="{{coverPickerVisible}}" value="{{form.activityCoverId}}" bindclose="closeCoverPicker" bindconfirm="confirmCoverPicker"/>
+</view>
+<invite-sheet wx:if="{{sheet === 'info' || sheet === 'time' || sheet === 'place' || sheet === 'quota'}}" form="{{true}}" size="{{sheet === 'quota' ? 'high' : (sheet === 'time' ? 'low' : 'standard')}}" title="{{sheetTitle}}" safe="{{safeBottomRpx}}" footer="{{true}}" bindclose="closeSheet">
+  <block wx:if="{{sheet === 'info'}}">
+    <view class="d-card"><view class="inv-row"><text class="d-label">活动名称</text><text class="d-label">{{form.name.length || 0}} / 10</text></view>
+      <input class="d-input" data-key="name" value="{{form.name}}" maxlength="10" bindinput="formInput" placeholder="请输入活动名称" placeholder-style="color:#9CA3AF;"/>
+    </view>
+    <view class="d-card"><text class="d-label">邀请语</text>
+      <textarea class="d-area" maxlength="200" bindinput="formInput" data-key="remark" value="{{form.remark}}" placeholder="填写活动指引、游玩要求或相关提醒…" placeholder-style="color:#9CA3AF;" cursor-spacing="100" show-confirm-bar="{{false}}" disable-default-padding="{{true}}"/>
+      <text class="d-hint">最多 200 字</text>
+    </view>
+    <view class="d-card inv-row"><image class="d-pic" src="{{invite.hostAvatar}}" mode="aspectFill"/><text class="d-title d-flex">{{invite.hostName}} · 发起人</text></view>
+  </block>
+  <view wx:elif="{{sheet === 'time'}}" class="d-card">
+    <view class="d-line" data-target="start" bindtap="editTime"><text>开始时间</text><text>{{form.startDate}} {{form.startTime || '请选择'}} ›</text></view>
+    <view class="d-line" data-target="end" bindtap="editTime"><text>结束时间</text><text>{{form.endDate}} {{form.endTime || '请选择'}} ›</text></view>
+  </view>
+  <view wx:elif="{{sheet === 'place'}}" class="d-card">
+    <view class="d-line" bindtap="chooseLocation"><text class="d-title d-flex">{{form.locationName || '选择地点'}}</text><text class="d-action">地图选点 ›</text></view>
+    <text class="d-hint">{{form.locationAddress}}</text>
+    <map wx:if="{{form.locationLatitude != null && form.locationLongitude != null}}" class="compose-map" latitude="{{form.locationLatitude}}" longitude="{{form.locationLongitude}}" scale="15" enable-scroll="{{false}}" enable-zoom="{{false}}"/>
+  </view>
+  <block wx:else>
+    <view class="d-card">
+      <view class="d-line" bindtap="toggleLimit"><text>活动总名额</text><text class="d-action">{{form.limitEnabled ? '设为不限' : '设置上限'}}</text></view>
+      <view class="d-line" wx:if="{{form.limitEnabled}}"><view data-delta="-1" class="step-button {{form.maxParticipants <= minParticipants ? 'step-button--disabled' : ''}}" aria-disabled="{{form.maxParticipants <= minParticipants}}" aria-role="button" aria-label="减少名额" bindtap="stepQuota"><image class="quota-icon" mode="aspectFit" src="{{form.maxParticipants <= minParticipants ? '/images/icon-minus-disabled.svg' : '/images/icon-minus.svg'}}"/></view>
+        <view class="inv-row inv-center"><input class="quota-input" type="number" maxlength="3" cursor-spacing="96" confirm-type="done" aria-label="活动总人数" value="{{quotaText == null ? form.maxParticipants : quotaText}}" bindinput="quotaInput" bindblur="commitQuota" bindconfirm="commitQuota"/><text class="d-title quota-unit">人</text></view>
+        <view data-delta="1" class="step-button {{form.maxParticipants >= 999 ? 'step-button--disabled' : ''}}" aria-disabled="{{form.maxParticipants >= 999}}" aria-role="button" aria-label="增加名额" bindtap="stepQuota"><image class="quota-icon" mode="aspectFit" src="{{form.maxParticipants >= 999 ? '/images/icon-plus-disabled.svg' : '/images/icon-plus.svg'}}"/></view></view>
+      <text class="d-hint">{{participantCount ? '已有 ' + participantCount + ' 人报名，不能低于当前人数。' : '多选项目只占一个活动名额。'}}</text>
+    </view>
+    <view class="d-card">
+      <activity-subitems-editor id="projectEditor" enabled="{{form.subItemsEnabled}}" items="{{form.subItems}}" max-participants="{{form.limitEnabled ? form.maxParticipants : 999}}" locked="{{participantCount > 0}}" bindchange="onSubItemsChange" bindclock="editTime"/>
+    </view>
+    <block wx:if="{{form.subItemsEnabled}}">
+      <text class="d-hint">各项目时间应在活动时间内。</text>
+    </block>
+  </block>
+  <view slot="actions" class="d-actions"><view class="d-primary" bindtap="finishSheet"><text>完成</text></view></view>
+  <date-time-picker-sheet slot="picker" embedded="{{true}}" visible="{{pickerVisible}}" mode="datetime" title="{{pickerTarget === 'start' ? '选择开始时间' : '选择结束时间'}}" value="{{pickerValue}}" minute-step="{{1}}" bindclose="closePicker" bindconfirm="timeChosen"/>
+</invite-sheet>
+<include src="./invitePoll.wxml"/>
+<invite-sheet wx:if="{{sheet === 'locked'}}" title="集合地点" size="low" safe="{{safeBottomRpx}}" bindclose="closeSheet">
+  <view class="d-summary"><text class="d-title">{{form.locationName}}</text><text class="d-text">{{form.locationAddress}}</text></view><text class="d-hint">已有签到记录，不能修改集合地点。</text>
+</invite-sheet>
+<invite-sheet wx:if="{{sheet === 'exit' || sheet === 'error'}}" size="low" footer="{{true}}" safe="{{safeBottomRpx}}" title="{{sheet === 'error' ? '保存失败' : '放弃修改？'}}" bindclose="closeSheet">
+  <view class="d-confirm"><text class="d-text">{{sheet === 'error' ? saveError : '未保存的修改将会丢失。'}}</text></view>
+  <view slot="actions" class="d-actions">
+    <view wx:if="{{sheet === 'exit'}}" class="d-back" bindtap="discard"><text>放弃修改</text></view>
+    <view class="d-primary" bindtap="retryEdit"><text>继续编辑</text></view>
+  </view>
+</invite-sheet>

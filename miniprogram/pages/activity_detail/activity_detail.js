@@ -1,4 +1,6 @@
 const app = getApp();
+const { invitation } = require("../../utils/invitation");
+const inviteActions = require("./inviteActions");
 const activityService = require("../../services/activity");
 const { logPageError } = require("../../services/logger");
 const authService = require("../../services/auth");
@@ -81,7 +83,10 @@ function buildLocationMapMarkers(latitude, longitude, windowWidthPx) {
 }
 
 Page({
+  ...inviteActions,
   data: {
+    sheet: "", invite: {}, album: [], albumOpen: false, voteIndex: -1, busy: false,
+    signupNote: "", signupHint: "", changing: false,
     statusBarHeight: 20,
     safeBottomRpx: 0,
     signupBottomInsetRpx: 0,
@@ -134,13 +139,6 @@ Page({
       message: "天气加载中…",
       attribution: "天气服务驱动 by QWeather"
     },
-    remarkExpanded: false,
-    remarkToggleRotationDeg: 0,
-    remarkExpandable: false,
-    remarkTextWidthPx: 0,
-    remarkCollapsedHeightPx: 0,
-    remarkExpandedHeightPx: 0,
-    remarkViewportHeightPx: 0,
     primaryActionLabel: "已停止报名",
     primaryActionDisabled: true,
     primaryActionType: "none",
@@ -186,6 +184,7 @@ Page({
   },
   onLoad(options) {
     this._detailUnloaded = false;
+    this._published = options?.published === "1";
     const id = (options && options.id) || "";
     this.setData({activityId: id});
     this.onResize();
@@ -493,7 +492,7 @@ Page({
         if (this._detailUnloaded || requestId !== this._detailRequestId) return;
         logPageError("refresh_activity_detail", err);
         if (this.data.loading) this.showDetailLoadError(err);
-        if (!silent) {
+        if (!silent || options.reportError) {
           wx.showToast({ title: (err && err.message) || "刷新失败", icon: "none" });
         }
       })
@@ -541,9 +540,30 @@ Page({
       };
     });
 
+    const invite = invitation(activity, this.data.myUserId);
+    if (invite.ended) {
+      // Keep the recent-first order within each group and the action indices in sync.
+      participantDrawerList.sort((a, b) => Number(!!b.checkedInAt) - Number(!!a.checkedInAt));
+      const present = participantDrawerList.filter(person => person.checkedInAt).length;
+      if (present) participantDrawerList[0].groupLabel = `已签到 · ${present} 人`;
+      if (present < participantDrawerList.length) {
+        participantDrawerList[present].groupLabel = `未签到 · ${participantDrawerList.length - present} 人`;
+      }
+    }
     const primaryAction = resolvePrimaryAction(activity);
-    const remark = String(activity.remark || "").trim();
-    const shouldExpandRemarkByDefault = activity.status === "已结束";
+    if (invite.wait) {
+      primaryAction.action = "wait";
+      primaryAction.label = activity.waitPosition ? "我的候补 · 第 " + activity.waitPosition + " 位" : "加入候补 · " + activity.waitCount + " 人排队";
+      primaryAction.disabled = false;
+    } else if (invite.ready && primaryAction.action === "signup") {
+      primaryAction.label = "已轮到你 · 确认报名";
+    } else if (invite.paused && !activity.hasSignedUp) primaryAction.label = "已暂停报名";
+    else if (canManageActivity && invite.upcoming && invite.projects.length && primaryAction.action === "signup") primaryAction.label = "选择项目报名";
+    for (const person of participantDrawerList) {
+      const source = activity.participants.find(p => p.id === person.id);
+      person.projects = invite.projects.filter(i => source?.subItemIds?.includes(i.id)).map(i => i.name).join("、");
+      person.note = activity.signupNotes?.[person.id] || "";
+    }
     const detailStatusClass = activity.detailStatusTag === "进行中"
       ? "status-pill-ongoing"
       : (["已结束", "已取消", "已流局"].includes(activity.detailStatusTag)
@@ -574,7 +594,7 @@ Page({
       ? this._localSharePreviewPath || "" : "";
 
     this.setData({
-      activity,
+      activity, invite, voteIndex: -1,
       loadError: "",
       canManageActivity,
       participantDrawerList,
@@ -593,13 +613,6 @@ Page({
       locationMapMarkers: locationMapAvailable
         ? buildLocationMapMarkers(locationMapLatitude, locationMapLongitude, this._windowWidthPx)
         : [],
-      remarkExpanded: shouldExpandRemarkByDefault,
-      remarkToggleRotationDeg: shouldExpandRemarkByDefault ? 180 : 0,
-      remarkExpandable: false,
-      remarkTextWidthPx: 0,
-      remarkCollapsedHeightPx: 0,
-      remarkExpandedHeightPx: 0,
-      remarkViewportHeightPx: 0,
       primaryActionLabel: primaryAction.label,
       primaryActionDisabled: primaryAction.disabled,
       primaryActionType: primaryAction.action,
@@ -607,10 +620,14 @@ Page({
       sharePreviewImageUrl: useLocalShareImage ? localShareImage : shareSource,
       weather: buildWeatherView(resolveActivityWeather(activity))
     }, () => {
-      this.updateRemarkOverflow();
       this.measureNavigationBoundary();
       if (typeof onApplied === "function") onApplied();
     });
+    if (this._published) {
+      this._published = false;
+      wx.showToast({ title: "已发布，邀请朋友一起参加", icon: "none" });
+    }
+    if (invite.ended) this.loadAlbum();
     if (useLocalShareImage) this.preloadLocalTestShareImage(shareSource);
     this.loadLocationDistance(activity);
   },
@@ -630,88 +647,6 @@ Page({
         this.setData({ sharePreviewImageUrl: result.tempFilePath });
       }
     });
-  },
-
-  updateRemarkOverflow() {
-    const remark = String(this.data.activity && this.data.activity.remark || "").trim();
-    if (!remark || !wx.createSelectorQuery) {
-      if (this.data.remarkExpandable) {
-        this.setData({ remarkExpandable: false, remarkExpanded: false, remarkToggleRotationDeg: 0 });
-      }
-      return;
-    }
-    const measure = () => {
-      const query = wx.createSelectorQuery();
-      query.select(".hero-remark-row").boundingClientRect();
-      query.select(".remark-toggle-measure").boundingClientRect();
-      query.exec((rects) => {
-        const rowRect = rects && rects[0];
-        const toggleRect = rects && rects[1];
-        if (!rowRect || !toggleRect) return;
-        const rowWidth = Math.max(0, Number(rowRect.width) || 0);
-        const toggleWidth = Math.max(0, Number(toggleRect.width) || 0);
-        // The old nowrap width probe can wrap on PC/DevTools and report its multi-line
-        // height as the collapsed height. Use the fixed one-line toggle height instead.
-        const collapsedHeight = Math.ceil(Math.max(1, Number(toggleRect.height) || 0));
-
-        const measureFullHeight = (callback) => {
-          const run = () => {
-            const fullQuery = wx.createSelectorQuery();
-            fullQuery.select(".hero-remark-full-measure").boundingClientRect();
-            fullQuery.exec((fullRects) => {
-              const fullRect = fullRects && fullRects[0];
-              callback(Math.ceil(Math.max(
-                collapsedHeight,
-                Number(fullRect && fullRect.height) || collapsedHeight
-              )));
-            });
-          };
-          if (wx.nextTick) wx.nextTick(run);
-          else setTimeout(run, 0);
-        };
-
-        const availableTextWidth = Math.max(0, rowWidth - toggleWidth - 7.69);
-
-        // Measure at the width the text actually gets beside the toggle. Measuring at
-        // the full row width can miss remarks that only wrap after the toggle is added.
-        this.setData({
-          remarkTextWidthPx: availableTextWidth,
-          remarkCollapsedHeightPx: collapsedHeight,
-          remarkViewportHeightPx: collapsedHeight
-        }, () => {
-          measureFullHeight((fullRowHeight) => {
-            const textOverflowsOneLine = fullRowHeight > collapsedHeight + 0.5;
-            if (!textOverflowsOneLine) {
-              this.setData({
-                remarkExpandable: false,
-                remarkExpanded: false,
-                remarkToggleRotationDeg: 0,
-                remarkExpandedHeightPx: collapsedHeight,
-                remarkViewportHeightPx: collapsedHeight,
-                remarkTextWidthPx: rowWidth
-              });
-              return;
-            }
-
-            measureFullHeight((expandedHeight) => {
-              const expandByDefault = !!(
-                this.data.activity &&
-                this.data.activity.status === "已结束"
-              );
-              this.setData({
-                remarkExpandable: true,
-                remarkExpanded: expandByDefault,
-                remarkToggleRotationDeg: expandByDefault ? 180 : 0,
-                remarkExpandedHeightPx: expandedHeight,
-                remarkViewportHeightPx: expandByDefault ? expandedHeight : collapsedHeight
-              });
-            });
-          });
-        });
-      });
-    };
-    if (wx.nextTick) wx.nextTick(measure);
-    else setTimeout(measure, 0);
   },
 
   loadLocationDistance(activity) {
@@ -750,18 +685,6 @@ Page({
     });
   },
 
-  toggleRemark() {
-    if (!this.data.remarkExpandable) return;
-    const remarkExpanded = !this.data.remarkExpanded;
-    this.setData({
-      remarkExpanded,
-      remarkToggleRotationDeg: (Number(this.data.remarkToggleRotationDeg) || 0) + 180,
-      remarkViewportHeightPx: remarkExpanded
-        ? this.data.remarkExpandedHeightPx
-        : this.data.remarkCollapsedHeightPx
-    });
-  },
-
   openLocation() {
     const activity = this.data.activity;
     const rawLatitude = activity && activity.locationLatitude;
@@ -788,12 +711,14 @@ Page({
 
   onTapPrimaryAction() {
     if (this.data.primaryActionDisabled) return;
-    if (this.data.primaryActionType === "signup") return this.onTapSignup();
+    if (this.data.primaryActionType === "wait" && this.data.activity.waitPosition) return this.setData({ sheet: "wait" });
+    if (this.data.primaryActionType === "signup" || this.data.primaryActionType === "wait") return this.onTapSignup();
     if (this.data.primaryActionType === "cancel") return this.onTapCancelSignup();
     if (this.data.primaryActionType === "checkin") return this.onTapCheckin();
   },
 
   onTapBack() {
+    if (this.data.albumOpen) return this.setData({ albumOpen: false });
     const pages = getCurrentPages();
     if (pages.length > 1) {
       wx.navigateBack();
@@ -815,6 +740,7 @@ Page({
       this.setData({ subItemSignupContainerRendered: false });
       if (this._signupConfettiAfterSheet) {
         this._signupConfettiAfterSheet = false;
+        this.setData({ sheet: "receipt", receiptTitle: this._signupReceipt });
         this.playSignupConfetti();
       }
     }
@@ -854,7 +780,7 @@ Page({
     this.setData({ signupOptions: options, signupSelection: options.filter(item => item.selected).map(item => item.id) });
   },
   confirmSubItemSignup() {
-    if (this.data.signupSelection.length && !this.data.signupSubmitting) {
+    if ((!this.data.signupOptions.length || this.data.signupSelection.length) && !this.data.signupSubmitting) {
       this.directSignup(this.data.activity, this.data.signupSelection);
     }
   },
@@ -876,7 +802,7 @@ Page({
     this.setData({
       projectMembersContainerRendered: true,
       showProjectMembers: false,
-      projectMemberTitle: project.name,
+      projectMemberTitle: project.name, projectCapacity: project.max_participants,
       projectMembers,
       projectMembersDrawerHeightRpx: getProjectMembersDrawerHeightRpx(projectMembers.length, this.data.safeBottomRpx)
     }, () => {
@@ -896,14 +822,14 @@ Page({
   },
 
   openParticipantsDrawer() {
-    this.setData({ showParticipantsDrawer: true });
+    this.setData({ sheet: "people" });
   },
 
   closeParticipantsDrawer() {
     this.setData({ showParticipantsDrawer: false });
   },
 
-  openAdminEdit() {
+  openAdminEdit(quota = false) {
     const activity = this.data.activity;
     if (
       !this.data.canManageActivity ||
@@ -913,7 +839,7 @@ Page({
     ) return;
     const activityId = encodeURIComponent(String(activity._id));
     wx.navigateTo({
-      url: `/pages/activity_edit/activity_edit?id=${activityId}`,
+      url: `/pages/activity_edit/activity_edit?id=${activityId}${quota === true ? "&quota=1" : ""}`,
       success: (res) => {
         if (res && res.eventChannel) res.eventChannel.emit("initActivityEdit", { activity });
       },
@@ -954,42 +880,10 @@ Page({
     this.showExitActivityDialog(mine.id, mine.name || "我", activity);
   },
 
-  showExitActivityDialog(participantId, name, activity) {
-    const dialog = this.selectComponent("#exit-activity-dialog");
-    if (!dialog || typeof dialog.open !== "function") return;
-    this._pendingExitParticipant = { participantId, name, activityId: activity._id };
-    dialog.open({
-      type: "exitActivity",
-      title: "确定退出活动？",
-      message: "退出后将无法继续参与本次活动",
-      cancelText: "取消",
-      confirmText: "确定退出",
-      variant: "danger",
-      prototypeStyle: true,
-      confirmBehavior: "emit"
-    });
+  showExitActivityDialog(participantId, name) {
+    this.ask("exit", { id: participantId, name });
   },
-
-  confirmExitActivity() {
-    const pending = this._pendingExitParticipant;
-    this._pendingExitParticipant = null;
-    const activity = this.data.activity;
-    if (!pending || !activity || String(activity._id) !== String(pending.activityId)) return;
-    this.doRemoveParticipant(pending.participantId, pending.name, activity, true);
-  },
-  showSignupPermissionDenied() {
-    wx.showModal({
-      title: "暂无报名权限",
-      content: "当前账号没有报名权限，请前往「我的」页面查看",
-      cancelText: "取消",
-      confirmText: "去我的",
-      success: (res) => {
-        if (res.confirm) {
-          wx.switchTab({ url: "/pages/profile/profile" });
-        }
-      }
-    });
-  },
+  showSignupPermissionDenied() { this.ask("permission"); },
 
   onSignupLoginConfirm() {
     wx.showLoading({ title: "登录中...", mask: true });
@@ -997,12 +891,16 @@ Page({
       .then(() => {
         wx.hideLoading();
         this.syncUser();
-        // Keep the existing login-and-resume flow on the current detail page.
+        if (this._resumePost) {
+          this._resumePost = false;
+          return this.postMoment();
+        }
         this.refreshDetail({ silent: true }).finally(() => {
           if (this.data.activity) this.directSignup(this.data.activity);
         });
       })
       .catch((err) => {
+        this._resumePost = false;
         wx.hideLoading();
         wx.showToast({
           title: (err && err.message) || "微信登录失败",
@@ -1022,7 +920,7 @@ Page({
       wx.showToast({ title: "活动已停止报名", icon: "none" });
       return;
     }
-    if (activity.isFull) {
+    if (activity.isFull && !this.data.invite.wait && !activity.hasSignedUp) {
       wx.showToast({ title: "报名失败，活动参与人数已达上限", icon: "none" });
       return;
     }
@@ -1030,13 +928,7 @@ Page({
     const userId = app.globalData.userId || wx.getStorageSync("userId") || "";
     const profile = app.globalData.userProfile || null;
     if (!accessToken || !userId || !profile) {
-      this.selectComponent("#signup-login-dialog").open({
-        type: "login",
-        title: "提示",
-        message: "当前尚未登录，请登录后重试",
-        confirmText: "去登录",
-        confirmBehavior: "emit"
-      });
+      this.ask("login");
       return;
     }
     const userRole = app.globalData.userRole || wx.getStorageSync("userRole") || "guest";
@@ -1050,10 +942,13 @@ Page({
       this.openSignupProfileModal();
       return;
     }
+    if (this.data.invite.wait && !activity.hasSignedUp) {
+      return this.runAction(() => activityService.waitlist(activity._id, true), "wait");
+    }
     const participants = activity.participants || [];
     const myUserId = app.globalData.userId || wx.getStorageSync("userId") || "";
     if (
-      myUserId &&
+      !(this.data.changing && Array.isArray(selectedIds)) && myUserId &&
       participants.some(
         (p) => typeof p === "object" && p.userId != null && String(p.userId) === String(myUserId)
       )
@@ -1062,36 +957,31 @@ Page({
       this.refreshDetail({ silent: true });
       return;
     }
-    if ((activity.subItems || []).length && !Array.isArray(selectedIds)) {
-      this.setData({
-        subItemSignupContainerRendered: true,
-        showSubItemSignup: false,
-        signupSelection: [],
-        signupSheetContentHeightRpx: Math.round((130 + activity.subItems.length * 64) * 750 / 390 * 100) / 100,
-        signupOptions: activity.subItems.map(item => ({ ...item, selected: false, full: item.current_participants >= item.max_participants }))
-      }, () => {
-        wx.nextTick(() => this.setData({ showSubItemSignup: true }));
-      });
-      return;
-    }
+    if (!Array.isArray(selectedIds)) return this.openSelection(false);
     if ((activity.subItems || []).length && !selectedIds.length) return;
     this.setData({ signupSubmitting: true });
     wx.showLoading({ title: "报名中..." });
     activityService
-      .signupActivity(activity._id, selectedIds || [])
+      .signupActivity(activity._id, selectedIds || [], this.data.signupNote, this.data.changing)
       .then(() => {
         wx.hideLoading();
         const waitForSheet = this.data.subItemSignupContainerRendered;
+        this._signupReceipt = this.data.changing ? "报名已修改" : "报名成功";
         this._signupConfettiAfterSheet = waitForSheet && !this._detailHidden && !this._detailUnloaded;
         this.setData({ showSubItemSignup: false, signupSelection: [] });
         if (!waitForSheet) this.playSignupConfetti();
-        wx.showToast({ title: "报名成功", icon: "success" });
+        if (!waitForSheet) wx.showToast({ title: this._signupReceipt, icon: "success" });
         return this.refreshDetail({ silent: true });
       })
       .catch((err) => {
         logPageError("signup_activity", err);
         wx.hideLoading();
         const msg = (err && err.message) || "";
+        if (/子项目(人数)?已满/.test(msg) || msg.includes("项目余位")) {
+          return this.refreshDetail({ silent: true }).then(() => {
+            if (!this._detailUnloaded && this.data.showSubItemSignup) this.openSelection(this.data.changing, selectedIds, "项目余位刚刚变化，请重新确认。");
+          });
+        }
         if (
           msg.includes("disabled") ||
           msg.includes("未开放") ||
@@ -1138,107 +1028,6 @@ Page({
         if (res && res.eventChannel) {
           res.eventChannel.emit("initCheckin", { activity, nickname });
         }
-      }
-    });
-  },
-
-  removeParticipant(e) {
-    const payload = e && e.detail ? e.detail : ((e && e.currentTarget && e.currentTarget.dataset) || {});
-    const participantId = payload.id;
-    const name = payload.name;
-    const isSelf = !!payload.self;
-    const activity = this.data.activity;
-    if (!activity) return;
-    if (!isSelf && !this.data.canManageActivity) return;
-
-    if (isSelf) {
-      this.showExitActivityDialog(participantId, name, activity);
-      return;
-    }
-
-    wx.showModal({
-      title: "确认删除",
-      content: `确定要删除「${name}」吗？该成员的报名记录将被删除。`,
-      success: (res) => {
-        if (res.confirm) this.doRemoveParticipant(participantId, name, activity, isSelf);
-      }
-    });
-  },
-
-  doRemoveParticipant(participantId, name, activity, isSelf = false) {
-    wx.showLoading({ title: "处理中..." });
-    activityService
-      .removeParticipant(activity._id, participantId)
-      .then(() => {
-        wx.hideLoading();
-        wx.showToast({ title: isSelf ? "已取消报名" : "删除成功", icon: "success" });
-        return this.refreshDetail({ silent: true });
-      })
-      .catch((err) => {
-        logPageError("remove_activity_participant", err);
-        wx.hideLoading();
-        wx.showToast({
-          title: (err && err.message) || (isSelf ? "取消失败" : "删除失败"),
-          icon: "none",
-          duration: 3000
-        });
-      });
-  },
-
-  adminRetroCheckin(e) {
-    const payload = e && e.detail ? e.detail : ((e && e.currentTarget && e.currentTarget.dataset) || {});
-    const participantId = payload.id;
-    const name = payload.name;
-    const activity = this.data.activity;
-    if (!this.data.isAdmin || !activity || !activity._id || !participantId) return;
-
-    wx.showModal({
-      title: "确认补签",
-      content: `确认将「${name}」标记为已签到吗？`,
-      success: (res) => {
-        if (!res.confirm) return;
-        wx.showLoading({ title: "处理中..." });
-        activityService
-          .adminCheckinParticipant(activity._id, participantId)
-          .then(() => {
-            wx.hideLoading();
-            wx.showToast({ title: "补签成功", icon: "success" });
-            return this.refreshDetail({ silent: true });
-          })
-          .catch((err) => {
-            logPageError("admin_checkin", err);
-            wx.hideLoading();
-            wx.showToast({ title: (err && err.message) || "补签失败", icon: "none" });
-          });
-      }
-    });
-  },
-
-  adminCancelCheckin(e) {
-    const payload = e && e.detail ? e.detail : ((e && e.currentTarget && e.currentTarget.dataset) || {});
-    const participantId = payload.id;
-    const name = payload.name;
-    const activity = this.data.activity;
-    if (!this.data.isAdmin || !activity || !activity._id || !participantId) return;
-
-    wx.showModal({
-      title: "确认取消签到",
-      content: `确认将「${name}」的签到记录撤销吗？`,
-      success: (res) => {
-        if (!res.confirm) return;
-        wx.showLoading({ title: "处理中..." });
-        activityService
-          .adminCancelCheckinParticipant(activity._id, participantId)
-          .then(() => {
-            wx.hideLoading();
-            wx.showToast({ title: "已取消签到", icon: "success" });
-            return this.refreshDetail({ silent: true });
-          })
-          .catch((err) => {
-            logPageError("cancel_admin_checkin", err);
-            wx.hideLoading();
-            wx.showToast({ title: (err && err.message) || "操作失败", icon: "none" });
-          });
       }
     });
   },
