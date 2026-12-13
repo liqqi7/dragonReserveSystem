@@ -396,6 +396,16 @@ test("location card uses the activity coordinates for a real non-interactive map
   assert.match(js, /locationMapLongitude <= 180/);
 });
 
+test("map preview leaves dragging to the detail scroller and keeps navigation tappable", () => {
+  const rules = readRules(path.join(pageDir, "activity_detail.wxss"));
+  assert.equal(rules[".map-preview"]["pointer-events"], "none");
+  assert.match(wxml, /<view class="map-preview">\s*<map\b/);
+  assert.match(wxml, /<view class="location-meta">[\s\S]*?class="navigate-button"[^>]*bindtap="openLocation"/);
+  for (const selector of [".location-card", ".location-meta", ".navigate-button"]) {
+    assert.notEqual(rules[selector]["pointer-events"], "none");
+  }
+});
+
 test("native map marker preserves the prototype size across viewport widths", () => {
   assert.match(js, /const LOCATION_MAP_MARKER_DESIGN_SIZE_PX = 54;/);
   assert.match(js, /LOCATION_MAP_MARKER_DESIGN_SIZE_PX \* viewportWidth \/ 390/);
