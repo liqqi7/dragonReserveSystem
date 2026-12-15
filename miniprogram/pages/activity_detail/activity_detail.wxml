@@ -1,104 +1,16 @@
-<view class="page-wrap">
-  <view wx:if="{{loading || detailSkeletonLeaving}}" id="qaActivityDetailSkeleton" class="detail-skeleton-screen {{detailSkeletonLeaving ? 'detail-skeleton-screen--leaving' : ''}}" aria-label="活动详情加载中">
-    <view class="detail-skeleton-hero">
-      <view class="custom-navbar" style="padding-top: {{statusBarHeight}}px">
-        <view class="navbar-inner">
-          <view class="nav-back" hover-class="nav-back-hover" hover-stay-time="80" bindtap="onTapBack">
-            <image class="nav-back-icon" src="/images/activity-detail-chevron-left.svg" mode="aspectFit" />
-          </view>
-          <view class="nav-placeholder"></view>
-        </view>
-      </view>
-
-      <view class="detail-skeleton-hero-copy">
-        <view class="detail-skeleton-status-row">
-          <view class="detail-skeleton-block detail-skeleton-block-dark detail-skeleton-status-pill"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
-          <view class="detail-skeleton-block detail-skeleton-block-dark detail-skeleton-hero-meta"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
-        </view>
-        <view class="detail-skeleton-title-group">
-          <view class="detail-skeleton-block detail-skeleton-block-dark detail-skeleton-title-primary"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
-          <view class="detail-skeleton-block detail-skeleton-block-dark detail-skeleton-title-secondary"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
-        </view>
-        <view class="detail-skeleton-remark-row">
-          <view class="detail-skeleton-block detail-skeleton-block-dark detail-skeleton-remark"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
-          <view class="detail-skeleton-block detail-skeleton-block-dark detail-skeleton-expand"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
-        </view>
-      </view>
-    </view>
-
-    <view class="detail-skeleton-panel">
-      <view class="detail-skeleton-block detail-skeleton-section-title"><view class="detail-skeleton-shimmer"></view></view>
-
-      <view class="detail-skeleton-facts-row">
-        <view class="detail-skeleton-fact detail-skeleton-fact-date">
-          <view class="detail-skeleton-block detail-skeleton-fact-label"><view class="detail-skeleton-shimmer"></view></view>
-          <view class="detail-skeleton-block detail-skeleton-fact-value detail-skeleton-fact-value-date"><view class="detail-skeleton-shimmer"></view></view>
-        </view>
-        <view class="detail-skeleton-divider"></view>
-        <view class="detail-skeleton-fact detail-skeleton-fact-time">
-          <view class="detail-skeleton-block detail-skeleton-fact-label"><view class="detail-skeleton-shimmer"></view></view>
-          <view class="detail-skeleton-block detail-skeleton-fact-value detail-skeleton-time-value"><view class="detail-skeleton-shimmer"></view></view>
-        </view>
-        <view class="detail-skeleton-divider"></view>
-        <view class="detail-skeleton-fact detail-skeleton-fact-people">
-          <view class="detail-skeleton-block detail-skeleton-fact-label detail-skeleton-people-label"><view class="detail-skeleton-shimmer"></view></view>
-          <view class="detail-skeleton-block detail-skeleton-fact-value detail-skeleton-fact-value-people"><view class="detail-skeleton-shimmer"></view></view>
-        </view>
-      </view>
-
-      <view class="detail-skeleton-location-card">
-        <view class="detail-skeleton-block detail-skeleton-map"><view class="detail-skeleton-shimmer"></view></view>
-        <view class="detail-skeleton-location-meta">
-          <view class="detail-skeleton-location-copy">
-            <view class="detail-skeleton-block detail-skeleton-location-name"><view class="detail-skeleton-shimmer"></view></view>
-            <view class="detail-skeleton-block detail-skeleton-location-address"><view class="detail-skeleton-shimmer"></view></view>
-          </view>
-          <view class="detail-skeleton-block detail-skeleton-navigation"><view class="detail-skeleton-shimmer"></view></view>
-        </view>
-      </view>
-
-      <view class="detail-skeleton-weather-card">
-        <view class="detail-skeleton-weather-content">
-          <view class="detail-skeleton-weather-summary">
-            <view class="detail-skeleton-block detail-skeleton-weather-icon"><view class="detail-skeleton-shimmer"></view></view>
-            <view class="detail-skeleton-temperature-copy">
-              <view class="detail-skeleton-block detail-skeleton-temperature"><view class="detail-skeleton-shimmer"></view></view>
-              <view class="detail-skeleton-block detail-skeleton-condition"><view class="detail-skeleton-shimmer"></view></view>
-            </view>
-          </view>
-          <view class="detail-skeleton-weather-divider"></view>
-          <view class="detail-skeleton-weather-metrics">
-            <view wx:for="{{[0, 1, 2]}}" wx:key="*this" class="detail-skeleton-weather-metric">
-              <view class="detail-skeleton-block detail-skeleton-metric-icon"><view class="detail-skeleton-shimmer"></view></view>
-              <view class="detail-skeleton-block detail-skeleton-metric-value"><view class="detail-skeleton-shimmer"></view></view>
-              <view class="detail-skeleton-block detail-skeleton-metric-label"><view class="detail-skeleton-shimmer"></view></view>
-            </view>
-          </view>
-        </view>
-        <view class="detail-skeleton-weather-source">
-          <view class="detail-skeleton-block detail-skeleton-source-text"><view class="detail-skeleton-shimmer"></view></view>
-        </view>
-      </view>
-    </view>
-
-    <view class="detail-skeleton-bottom-bar" style="height: calc(107.69rpx + {{bottomBarSafeAreaRpx}}rpx); padding-bottom: {{bottomBarSafeAreaRpx}}rpx">
-      <view class="detail-skeleton-bottom-inner">
-        <view class="detail-skeleton-block detail-skeleton-share-button"><view class="detail-skeleton-shimmer"></view></view>
-        <view class="detail-skeleton-block detail-skeleton-primary-button"><view class="detail-skeleton-shimmer"></view></view>
-      </view>
-    </view>
-  </view>
+<view class="page-wrap" style="background-color:{{loadingBase || '#202020'}};">
+  <include src="./loading.wxml"/>
 
   <view wx:if="{{activity || loadError}}" class="detail-content-layer {{activity && !detailContentVisible ? 'detail-content-layer--hidden' : 'detail-content-layer--visible'}}">
   <scroll-view type="list" scroll-y enhanced="{{true}}" bindscroll="onDetailScroll"
     scroll-top="{{detailScrollTop}}" scroll-with-animation="{{true}}"
     class="main-scroll" bindscrolltolower="onDetailEnd"
-    style="height: calc(100vh - {{bottomBarHeightRpx}}rpx);background-color:{{invite.base || '#FFFFFF'}};"
+    style="height: calc(100vh - {{bottomBarHeightRpx}}rpx);background-color:{{invite.base || loadingBase || '#202020'}};"
   >
     <view wx:if="{{loadError}}" class="state-block state-block-full">
       <text class="state-text">{{loadError}}</text><button class="retry-btn" bindtap="refreshDetail"><text>重新加载</text></button>
     </view>
-    <view wx:elif="{{activity}}" class="inv-stage" style="background-image:{{invite.background}};">
+    <view wx:elif="{{activity}}" class="inv-stage" style="background-color:{{invite.base}};">
       <include src="./body.wxml"/>
     </view>
   </scroll-view>

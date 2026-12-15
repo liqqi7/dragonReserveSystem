@@ -1,2 +1,5 @@
 @import "../../styles/inviteEditor.wxss";
-.load-edit { padding:180rpx 32rpx; font-size:26.92rpx; color:#4b5563; text-align:center; }
+@import "../../styles/inviteLoading.wxss";
+page { background: #202020; }
+.loading-change { width: 184.6rpx; height: 69.22rpx; box-sizing: border-box; }
+.loading-icon { width: 30.77rpx; height: 30.77rpx; border-radius: 16rpx; }

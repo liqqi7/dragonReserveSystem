@@ -57,7 +57,7 @@ function screens() {
   detail("B01",manager,"管理");
   edit("B02",{},"编辑活动");
   edit("B03",{coverPickerVisible:true},"wx-activity-cover-picker-sheet");
-  edit("B04",{invite:invitation({...activity,activityCoverId:"ardhira-putra-001"})},"#262150");
+  edit("B04",{invite:invitation({...activity,activityCoverId:"ardhira-putra-001"})},require("../../utils/inviteColors")["ardhira-putra-001"][2]);
   edit("B05",{sheet:"quota",minParticipants:7},"不能低于当前人数");
   edit("B06",{preview:true,reviewSummary:"地点、时间"},"保存修改");
   detail("B07",manager,"新地点",{locationName:"新地点"});

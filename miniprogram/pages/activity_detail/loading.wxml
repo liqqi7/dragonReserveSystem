@@ -1,0 +1,71 @@
+<import src="../../templates/inviteLoading.wxml"/>
+<view wx:if="{{loading || detailSkeletonLeaving}}" id="qaActivityDetailSkeleton" class="detail-skeleton-screen {{detailSkeletonLeaving ? 'detail-skeleton-screen--leaving' : ''}}" aria-label="活动详情加载中" style="background-color:{{loadingBase || '#202020'}};">
+  <view class="custom-navbar" style="padding-top:{{statusBarHeight}}px">
+    <view class="navbar-inner">
+      <view class="nav-back" hover-class="nav-back-hover" hover-stay-time="80" bindtap="onTapBack" aria-label="返回">
+        <image class="nav-back-icon" src="/images/activity-detail-chevron-left.svg" mode="aspectFit"/>
+      </view>
+    </view>
+  </view>
+  <view class="loading-viewport" aria-hidden="{{true}}">
+    <view class="inv-stage">
+      <view class="loading-cover"></view>
+      <view class="inv-heading">
+        <view class="inv-status loading-fill loading-status"></view>
+        <template is="loading-title" data="{{layout}}"/>
+      </view>
+      <view wx:if="{{layout.ended}}" class="inv-more-content">
+        <view class="loading-line loading-body"><view class="loading-fill loading-bar"></view></view>
+        <view class="glass inv-row inv-block">
+          <view wx:for="{{[0,1,2]}}" wx:key="*this" class="stat loading-stat"><view class="loading-fill loading-bar"></view><view class="loading-fill loading-bar"></view></view>
+        </view>
+        <view class="inv-section loading-section"><view class="loading-fill loading-bar"></view></view>
+        <view class="inv-grid"><view wx:for="{{[0,1,2]}}" wx:key="*this" class="moment loading-fill"></view></view>
+      </view>
+      <view wx:elif="{{layout.cancelled}}" class="inv-more-content">
+        <view class="glass d-confirm">
+          <view class="loading-line"><view class="loading-fill loading-note"></view></view>
+          <view class="inv-note loading-line"><view class="loading-fill loading-note loading-note-short"></view></view>
+        </view>
+      </view>
+      <view wx:else class="detail-panel">
+        <view class="glass inv-row inv-calendar">
+          <view class="inv-date loading-fill loading-date"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
+          <view class="inv-grow">
+            <view class="loading-line loading-left"><view class="loading-fill loading-note"></view></view>
+            <view class="inv-row inv-location loading-body loading-left"><view class="inv-mini loading-fill loading-round"></view><view class="loading-fill loading-bar"></view></view>
+          </view>
+        </view>
+        <template is="loading-invitation" data="{{layout}}"/>
+        <block wx:if="{{layout.projects.length}}">
+          <view class="inv-section loading-section"><view class="loading-fill loading-bar"></view><view class="loading-fill loading-bar loading-short"></view></view>
+          <view class="inv-grid">
+            <view wx:for="{{layout.projects}}" wx:key="*this" class="glass inv-project">
+              <view class="loading-line loading-left"><view class="loading-fill loading-note loading-note-short"></view></view>
+              <view class="inv-time loading-line loading-body loading-left"><view class="loading-fill loading-bar"></view></view>
+              <view class="inv-track"></view>
+              <view class="inv-row loading-capacity"><view class="loading-fill loading-bar"></view><view class="loading-fill loading-bar loading-short"></view></view>
+            </view>
+          </view>
+        </block>
+        <view class="glass inv-members">
+          <view class="loading-line loading-body"><view class="loading-fill loading-note loading-note-short"></view></view>
+          <view wx:if="{{layout.faces.length}}" class="inv-faces"><view wx:for="{{layout.faces}}" wx:key="*this" class="inv-face loading-fill loading-avatar"></view></view>
+        </view>
+        <view wx:if="{{layout.signedUp}}" class="glass inv-block">
+          <view class="loading-line loading-left"><view class="loading-fill loading-bar"></view></view>
+          <view class="loading-line loading-left loading-body"><view class="loading-fill loading-note"></view></view>
+        </view>
+        <view class="inv-block">
+          <view class="location-card"><view class="map-preview loading-fill"></view><view class="loading-line"><view class="loading-fill loading-note"></view></view></view>
+          <view class="weather-card"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view class="inv-dock loading-dock" aria-hidden="{{true}}" style="padding-bottom:{{bottomBarSafeAreaRpx + 11.54}}rpx;background-color:{{loadingBase || '#202020'}};">
+    <view class="inv-share"></view>
+    <view wx:if="{{layout.manage && !layout.cancelled}}" class="inv-secondary {{layout.ended ? 'loading-roster' : 'loading-manage'}}"></view>
+    <view class="inv-button loading-fill"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
+  </view>
+</view>

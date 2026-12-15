@@ -11,11 +11,13 @@ function formatDateLabel(dateValue, timeValue) {
 }
 
 const { editor } = require("../../utils/inviteEditor");
+const { applyCoverTheme, loadingBase, loadingLayout, defaultLoadingLayout } = require("../../utils/invitation");
 Page({
   ...editor,
   data: {
     sheet: "", preview: false, invite: {}, safeBottomRpx: 0,
     loading: true,
+    layout: defaultLoadingLayout,
     saving: false,
     form: {},
     selectedCover: {},
@@ -52,7 +54,7 @@ Page({
     }
     this.onResize();
     this._openQuota = options.quota === "1";
-    this.setData({activityId});
+    this.setData({ activityId, loadingBase: loadingBase(activityId), layout: loadingLayout(activityId) });
     const channel = this.getOpenerEventChannel && this.getOpenerEventChannel();
     if (channel && typeof channel.on === "function") {
       channel.on("initActivityEdit", ({ activity } = {}) => {
@@ -63,6 +65,13 @@ Page({
     }
   },
 
+  onShow() {
+    this._pageVisible = true;
+    this.syncEditorBar();
+  },
+  onHide() {
+    this._pageVisible = false;
+  },
   onReady() {
     // The opener can prefill before the first render; fetch only for direct entry.
     if (!this._unloaded && !this._prefilled && this.data.activityId) {
@@ -112,6 +121,7 @@ Page({
     });
     this._initialForm = JSON.stringify(form);
     this.rebuild();
+    this.syncEditorBar();
     if (this._openQuota) {
       this._openQuota = false;
       this.editSection({ currentTarget: { dataset: { section: "quota" } } });
@@ -199,6 +209,7 @@ Page({
   onCoverImageLoad(e) {
     const eventSource = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.coverSrc;
     if (eventSource && eventSource !== this.data.coverImageSrc) return;
+    if (eventSource) applyCoverTheme(this, eventSource);
     if (this._unloaded || this.data.coverImageState !== "loading") return;
     this.setData({ coverImageState: "loaded" });
   },

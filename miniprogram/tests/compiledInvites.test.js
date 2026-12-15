@@ -22,6 +22,32 @@ test("D2 compiled views expose the expected controls and content for A01–H11",
     const context = { window:{}, console };
     vm.runInNewContext(fs.readFileSync(output,"utf8"),context);
     const cases = screens();
+    const { loadingLayout } = require("../utils/invitation");
+    const renderLoading = (page, data) => {
+      const render = context.$gwx("pages/" + page + "/" + page + ".wxml");
+      const input = vm.runInNewContext("(" + JSON.stringify({ loading:true, ...data }) + ")", context);
+      return JSON.stringify(render(input));
+    };
+    const sample = cases.E01.data.activity;
+    const layout = loadingLayout("fixture", sample);
+    const active = renderLoading("activity_detail", {layout});
+    assert.equal(active.split("glass inv-project").length - 1, 2);
+    assert.equal(active.split("inv-face loading-fill").length - 1, sample.participants.length);
+    assert.ok(active.includes("loading-title-bar") && active.includes("loading-host"));
+    assert.ok(!active.includes("loading-manage") && !active.includes("onTapPrimaryAction"));
+    const solo = loadingLayout("solo", {...sample, subItems:[], participants:[]});
+    const manager = renderLoading("activity_detail", {layout:{...solo, manage:true}});
+    assert.ok(!manager.includes("inv-project") && !manager.includes("inv-faces") && manager.includes("loading-manage"));
+    const ended = renderLoading("activity_detail", {layout:loadingLayout("ended", {...sample,status:"已结束"})});
+    assert.ok(ended.includes("loading-stat") && ended.includes("moment loading-fill") && !ended.includes("inv-calendar"));
+    const cancelled = renderLoading("activity_detail", {layout:loadingLayout("cancelled", {...sample,status:"已取消"})});
+    assert.ok(!cancelled.includes("inv-calendar") && !cancelled.includes("inv-project") && !cancelled.includes("inv-faces"));
+    const edit = renderLoading("activity_edit", {layout});
+    assert.equal(edit.split("compose-row").length - 1, 5);
+    assert.ok(edit.includes("loading-title-bar") && edit.includes("loading-host") && edit.includes("inv-dock loading-dock"));
+    const create = renderLoading("activity_create", {step:1, loadingCovers:true, covers:[]});
+    assert.equal(create.split('"class":"cover"').length - 1, 9);
+    assert.ok(create.includes("preview-loading"));
     for(const group of "ABCDEFGH") {
       for(let n=1; n<=11; n++) {
         const code = group + String(n).padStart(2,"0");
@@ -32,7 +58,18 @@ test("D2 compiled views expose the expected controls and content for A01–H11",
         const tree = JSON.stringify(render(input));
         assert.ok(tree.includes(expected),code + " missing " + expected);
         if (["A02","A08","B02","B06","E01"].includes(code)) {
-          assert.ok(tree.includes("inv-image") && tree.includes("日落桨板局"),code + " missing shared template");
+          assert.ok(tree.includes("inv-art") && tree.includes("inv-shade") && tree.includes(input.invite.background) && tree.includes("日落桨板局"),code + " missing shared template");
+        }
+        if (["A02", "B02", "E01"].includes(code)) {
+          assert.ok(tree.includes("inv-backdrop inv-reveal") && tree.includes("inv-art inv-wait"), code + " uses the known gradient while waiting for image load");
+          input.invite.precolored = false;
+          const pending = JSON.stringify(render(input));
+          assert.ok(pending.includes("inv-backdrop inv-wait"), code + " waits for the sampled palette");
+          input.readyCoverSrc = "stale-image.jpg";
+          assert.ok(JSON.stringify(render(input)).includes("inv-backdrop inv-wait"));
+          input.readyCoverSrc = input.invite.cover;
+          const ready = JSON.stringify(render(input));
+          assert.ok(ready.includes("inv-backdrop inv-reveal") && ready.includes("inv-art inv-reveal"), code + " reveals the image with the palette");
         }
         if (code === "A01") assert.equal(tree.split('"class":"cover"').length - 1,9);
         if (code === "C01") assert.ok(!tree.includes("optionalProjects"));

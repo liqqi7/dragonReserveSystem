@@ -1,3 +1,35 @@
-<view wx:if="{{loading}}" class="load-edit"><text>正在加载活动…</text></view>
+<import src="../../templates/inviteLoading.wxml"/>
+<view wx:if="{{loading}}" class="inv-page composer" style="background-color:{{loadingBase || '#202020'}};" aria-label="正在加载活动">
+  <view class="compose-nav" style="padding-top:{{statusBarHeight}}px;">
+    <view class="compose-back" bindtap="discard" aria-label="返回"><image class="compose-icon" src="/images/activity-detail-chevron-left.svg" mode="aspectFit"/></view>
+    <text class="inv-section-title">编辑活动</text>
+  </view>
+  <view class="loading-viewport" aria-hidden="{{true}}">
+    <view class="inv-stage">
+      <view class="loading-cover"></view>
+      <view class="compose-body">
+        <view class="inv-row inv-center"><view class="compose-cover loading-fill loading-change"></view></view>
+        <view class="inv-row inv-center"><template is="loading-title" data="{{layout}}"/></view>
+        <view class="glass compose-fields">
+          <view wx:for="{{[0,1]}}" wx:key="*this" class="compose-row {{index ? 'compose-border' : ''}}">
+            <view class="inv-mini loading-fill loading-icon"></view>
+            <view class="inv-grow"><view class="loading-fill loading-bar"></view></view>
+            <view class="loading-fill loading-icon"></view>
+          </view>
+        </view>
+        <template is="loading-invitation" data="{{layout}}"/>
+        <view class="compose-section loading-section"><view class="loading-fill loading-bar"></view><view class="loading-fill loading-bar loading-short"></view></view>
+        <view class="glass compose-fields">
+          <view wx:for="{{[0,1,2]}}" wx:key="*this" class="compose-row {{index ? 'compose-border' : ''}}">
+            <view class="loading-fill loading-bar"></view><view class="loading-fill loading-bar loading-short"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view class="inv-dock loading-dock" aria-hidden="{{true}}" style="padding-bottom:{{footerSafeAreaRpx}}rpx;background-color:{{loadingBase || '#202020'}};">
+    <view class="inv-secondary"></view><view class="inv-button"></view>
+  </view>
+</view>
 <block wx:else><include src="../../templates/inviteEditor.wxml"/></block>
 <create-access-dialog id="session-expired-dialog"/>

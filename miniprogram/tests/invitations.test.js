@@ -97,13 +97,50 @@ test("manual project quota respects the registered count, the total and a blank 
     assert.equal(c.properties.items[0].start_time,activity.subItems[0].start_time);
   }
 });
-test("cover colour, queue reservation, project availability and copy without members", () => {
+test("the artwork fades to an opaque colour before its edge, independent of page height", () => {
+  const { readRules } = require("./helpers/readWxss");
+  const rules = readRules(require.resolve("../styles/invitation.wxss"));
+  const edge = 100 * parseFloat(rules[".inv-art"].height) / parseFloat(rules[".inv-shade"].height);
+  assert.equal(edge, 50);
   const colors = require("../utils/inviteColors");
   assert.equal(Object.keys(colors).length,44);
-  for (const [id, palette] of Object.entries(colors)) {
-    assert.equal(theme(id).base,palette[3]);
-    for (const color of palette) assert.ok(theme(id).background.includes(color));
+  for (const id of [...Object.keys(colors), "retired-cover"]) {
+    const { base, background } = theme(id);
+    assert.doesNotMatch(background, /px/);
+    const stops = [...background.matchAll(/(#[0-9A-F]{6}) (\d+)%/g)];
+    assert.ok(Number(stops[0][2]) < edge, id);
+    assert.ok(background.endsWith(base + " 100%)"));
+    if (colors[id]) assert.deepEqual(stops.map(stop => stop[1]), colors[id]);
+    let previous = 1;
+    for (const [, color] of stops) {
+      const channels = color.slice(1).match(/../g).map(hex => parseInt(hex, 16) / 255);
+      const linear = channels.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+      const luminance = linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
+      assert.ok(luminance < previous && 1.05 / (luminance + .05) >= 4.5, id);
+      previous = luminance;
+    }
   }
+});
+test("status text follows the gallery, invitation, draft restore and hidden editor", t => {
+  const previous = global.wx;
+  t.after(() => { global.wx = previous; });
+  const fronts = [];
+  global.wx = { setNavigationBarColor: options => fronts.push(options.frontColor) };
+  const p = createPage();
+  p.data.loadingCovers = false;
+  p.onShow();
+  p.data.form.activityCoverId = "ardhira-putra-001";
+  p.next();
+  p.data.draft = { form: structuredClone(p.data.form), revision: 2 };
+  p.newDraft();
+  p.resumeDraft();
+  p.onHide();
+  p.newDraft();
+  assert.deepEqual(fronts, ["#000000", "#ffffff", "#000000", "#ffffff"]);
+  p.onShow();
+  assert.equal(fronts.at(-1), "#000000");
+});
+test("queue reservation, project availability and copy without members", () => {
   assert.equal(invitation({...activity,waitCount:2},6).wait,true);
   assert.equal(invitation({...activity,waitCount:2,waitPosition:2},6).ready,true);
   assert.equal(invitation({...activity,waitCount:2,signupEnabled:false},6).wait,false);

@@ -31,6 +31,7 @@ function makePage() {
     getApp: () => app,
     Page: value => { definition = value; },
     require: name => {
+      if (name === "../../utils/invitation") return require("../utils/invitation");
       if (name === "./inviteActions") {
         const module = {};
         vm.runInNewContext(fs.readFileSync(path.join(pageDirectory, "inviteActions.js"), "utf8"), {

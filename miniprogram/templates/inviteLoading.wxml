@@ -1,0 +1,20 @@
+<template name="loading-title">
+  <view class="inv-title loading-title">
+    <view wx:for="{{layout.titleLines}}" wx:key="*this" class="loading-title-line">
+      <view class="loading-fill loading-title-bar"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
+    </view>
+  </view>
+</template>
+<template name="loading-invitation">
+  <view class="glass inv-message">
+    <view class="inv-row inv-center">
+      <view class="inv-host loading-fill"></view>
+      <view class="loading-fill loading-host"></view>
+    </view>
+    <view class="inv-note">
+      <view wx:for="{{layout.noteLines}}" wx:key="*this" class="loading-line">
+        <view class="loading-fill loading-note {{index ? 'loading-note-short' : ''}}"><view class="detail-skeleton-shimmer detail-skeleton-shimmer-dark"></view></view>
+      </view>
+    </view>
+  </view>
+</template>

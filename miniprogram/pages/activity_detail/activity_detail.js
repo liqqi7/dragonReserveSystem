@@ -1,5 +1,5 @@
 const app = getApp();
-const { invitation } = require("../../utils/invitation");
+const { invitation, setInviteBar, loadingBase, rememberBase, loadingLayout, defaultLoadingLayout } = require("../../utils/invitation");
 const inviteActions = require("./inviteActions");
 const activityService = require("../../services/activity");
 const { logPageError } = require("../../services/logger");
@@ -54,7 +54,7 @@ const LOCATION_MAP_MARKER_ICON = "/images/icon-activity-map-marker.png";
 const LOCATION_MAP_MARKER_DESIGN_SIZE_PX = 54;
 const LOCATION_MAP_MARKER_ANCHOR_Y = 23 / 54;
 const DETAIL_ENTRANCE_FRAME_MS = 17;
-const DETAIL_ENTRANCE_DURATION_MS = 280;
+const DETAIL_ENTRANCE_DURATION_MS = 350;
 const BACK_TO_TOP_THRESHOLD_RPX = 375;
 
 function getProjectMembersDrawerHeightRpx(rowCount, safeBottomRpx) {
@@ -98,6 +98,7 @@ Page({
     activityId: "",
     activity: null,
     loading: true,
+    layout: defaultLoadingLayout,
     detailSkeletonLeaving: false,
     detailContentVisible: false,
     loadError: "",
@@ -186,7 +187,12 @@ Page({
     this._detailUnloaded = false;
     this._published = options?.published === "1";
     const id = (options && options.id) || "";
-    this.setData({activityId: id});
+    const stack = getCurrentPages();
+    const summary = stack[stack.length - 2]?.getActivityForLoading?.(id);
+    this.setData({
+      activityId: id, loadingBase: loadingBase(id),
+      layout: { ...loadingLayout(id, summary), manage: this.resolveCanManageActivity(summary) }
+    });
     this.onResize();
     if (!id) {
       this.setData({
@@ -203,6 +209,7 @@ Page({
 
   onShow() {
     this._detailHidden = false;
+    setInviteBar(true);
     this.syncUser();
     if (!this.data.activityId) return;
     if (!this._hasShownOnce) {
@@ -458,6 +465,7 @@ Page({
         if (this._detailUnloaded) return;
         this._detailEntranceFrameTimer = setTimeout(() => {
           this._detailEntranceFrameTimer = null;
+          if (this._detailUnloaded) return;
           this.setData({ detailContentVisible: true }, () => {
             this._detailSkeletonExitTimer = setTimeout(() => {
               this._detailSkeletonExitTimer = null;
@@ -541,6 +549,7 @@ Page({
     });
 
     const invite = invitation(activity, this.data.myUserId);
+    rememberBase(this.data.activityId, invite.base, loadingLayout(this.data.activityId, activity));
     if (invite.ended) {
       // Keep the recent-first order within each group and the action indices in sync.
       participantDrawerList.sort((a, b) => Number(!!b.checkedInAt) - Number(!!a.checkedInAt));

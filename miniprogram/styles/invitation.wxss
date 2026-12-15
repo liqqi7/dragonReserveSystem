@@ -1,7 +1,12 @@
 .inv-page { color: #fff; font-size: 26.92rpx; min-height: 100vh; }
 .inv-stage { position: relative; flex-shrink: 0; min-height: 100%; box-sizing: border-box; padding: 0 30.77rpx 40rpx; color: #fff; }
-.inv-art { position: absolute; left: 0; top: 0; width: 750rpx; height: 711.54rpx; }
-.inv-image, .inv-shade { width: 100%; height: 100%; position: absolute; left: 0; top: 0; }
+.inv-backdrop { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; overflow: hidden; pointer-events: none; }
+.inv-art { position: absolute; left: 0; top: 0; width: 100%; height: 711.54rpx; }
+.inv-shade { position: absolute; left: 0; top: 0; width: 100%; height: 1423.08rpx; }
+/* On a cache miss, fade the complete composition. On a hit, only the art is pending. */
+.inv-wait { opacity: 0; }
+.inv-reveal { opacity: 1; transition: opacity 350ms ease-out; }
+.inv-stage, .composer, .inv-dock, .compose-review { transition: background-color 350ms ease-out; }
 .inv-heading { position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 372rpx; }
 .inv-status { padding: 8rpx 32rpx; border-radius: 24rpx; background: rgba(30,20,38,0.76); color: #ffeac4; font-size: 23.08rpx; line-height: 30.77rpx; font-weight: 600; }
 .inv-title { font-size: 61.54rpx; font-weight: 700; line-height: 80.77rpx; margin: 11.54rpx 0 23.08rpx; text-align: center; }

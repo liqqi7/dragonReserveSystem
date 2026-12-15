@@ -1,6 +1,6 @@
 const service = require("../../services/activity");
 const memory = require("../../services/memory");
-const { signupOptions } = require("../../utils/invitation");
+const { signupOptions, applyCoverTheme } = require("../../utils/invitation");
 const { pollMethods } = require("../../utils/invitePoll");
 
 const actions = {
@@ -20,7 +20,9 @@ const toast = title => wx.showToast({ title, icon: "none" });
 
 module.exports = {
   ...pollMethods,
-  onCoverImageLoad() {},
+  onCoverImageLoad(e) {
+    return applyCoverTheme(this, e.currentTarget.dataset.coverSrc);
+  },
   onCoverImageError() {
     const fallback = this.data.activity.activityCover?.thumbnailUrl;
     if (fallback && fallback !== this.data.invite.cover) this.setData({ "invite.cover": fallback });

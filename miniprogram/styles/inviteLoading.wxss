@@ -1,0 +1,28 @@
+@import "./skeleton-shimmer.wxss";
+.loading-viewport { flex: 1; min-height: 0; overflow: hidden; }
+.loading-cover { position: absolute; top: 0; left: 0; width: 100%; height: 711.54rpx; background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0) 100%); }
+.loading-fill { position: relative; overflow: hidden; background: rgba(255,255,255,0.12); }
+.loading-title { width: 58%; }
+.loading-title-line, .loading-line, .loading-section { display: flex; justify-content: center; align-items: center; }
+.loading-title-line { height: 80.77rpx; }
+.loading-title-bar { width: 100%; height: 60rpx; border-radius: 16rpx; }
+.loading-line { height: 46.15rpx; }
+.loading-note, .loading-host, .loading-bar { width: 90%; height: 26.92rpx; border-radius: 14rpx; }
+.loading-note-short { width: 68%; }
+.loading-host { width: 190rpx; }
+.loading-bar { width: 46%; }
+.loading-section { height: 53.85rpx; justify-content: space-between; }
+.loading-section .loading-bar { height: 36rpx; width: 28%; }
+.loading-section .loading-short, .loading-short { width: 18%; height: 23rpx; }
+.loading-dock .inv-button { background: rgba(255,255,255,0.16); }
+.detail-skeleton-shimmer-dark {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.04) 22%,
+    rgba(255, 255, 255, 0.1) 42%,
+    rgba(255, 255, 255, 0.1) 58%,
+    rgba(255, 255, 255, 0.04) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}

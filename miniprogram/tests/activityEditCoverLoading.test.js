@@ -56,9 +56,12 @@ function createPage(data) {
   };
 }
 
-test("shared invitation cover uses native fade-in and guards source-specific callbacks", () => {
+test("shared invitation cover uses a single 350ms reveal and guards source-specific callbacks", () => {
   const cover = fs.readFileSync(path.join(pageDir, "../../templates/invitation.wxml"), "utf8");
-  assert.match(cover, /fade-in="{{true}}" src="{{invite.cover}}"/);
+  assert.match(cover, /fade-in="{{false}}" src="{{invite.cover}}"/);
+  const styles = fs.readFileSync(path.join(pageDir, "../../styles/invitation.wxss"), "utf8");
+  assert.match(styles, /\.inv-reveal\s*\{[^}]*transition: opacity 350ms ease-out/);
+  assert.match(cover, /readyCoverSrc === invite.cover/);
   assert.match(cover, /data-cover-src="{{invite.cover}}" bindload="onCoverImageLoad" binderror="onCoverImageError"/);
   assert.doesNotMatch(cover, /wx:if="{{coverImageState/);
 });

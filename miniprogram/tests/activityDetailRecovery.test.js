@@ -9,10 +9,12 @@ const participantSort = require("../utils/participantSort");
 
 const source = fs.readFileSync(path.join(__dirname, "../pages/activity_detail/activity_detail.js"), "utf8");
 
-function createPage(getActivity = async () => null) {
+function createPage(getActivity = async () => null, previousPage) {
   let definition;
   const locations = [], navigation = [], toasts = [];
   const wx = {
+    navigateBack: () => navigation.push("back"),
+    switchTab: ({ url }) => navigation.push(url),
     getStorageSync: () => "",
     showLoading() {},
     hideLoading() {},
@@ -22,6 +24,7 @@ function createPage(getActivity = async () => null) {
   };
   vm.runInNewContext(source, {
     Page: value => { definition = value; },
+    getCurrentPages: () => previousPage ? [previousPage, definition] : [definition],
     getApp: () => ({ globalData: {} }),
     require: name => {
       if (name === "../../utils/invitation") return require("../utils/invitation");
@@ -53,6 +56,25 @@ function createPage(getActivity = async () => null) {
   };
   return { page, locations, navigation, toasts };
 }
+
+test("before data arrives, list and shared entries use the right placeholders and back target", () => {
+  const list = {
+    getActivityForLoading(id) {
+      assert.equal(id, "from-list");
+      return { status: "已结束", participants: [], subItems: [] };
+    }
+  };
+  for (const previous of [list, null]) {
+    const { page, navigation } = createPage(undefined, previous);
+    page.bootstrap = page.syncUser = page.onResize = () => {};
+    page.onLoad({ id: previous ? "from-list" : "from-share" });
+    assert.equal(page.data.loading, true);
+    assert.equal(page.data.layout.ended, !!previous);
+    assert.equal(page.data.layout.projects.length, previous ? 0 : 2);
+    page.onTapBack();
+    assert.deepEqual(navigation, [previous ? "back" : "/pages/activity_list/activity_list"]);
+  }
+});
 
 test("back-to-top appears past the scroll threshold without updating every scroll frame", () => {
   const { page } = createPage();

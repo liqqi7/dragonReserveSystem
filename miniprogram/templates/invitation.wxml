@@ -1,7 +1,7 @@
 <template name="invite-cover">
-  <view class="inv-art">
-    <image wx:if="{{invite.cover}}" class="inv-image" mode="aspectFill" fade-in="{{true}}" src="{{invite.cover}}" data-cover-src="{{invite.cover}}" bindload="onCoverImageLoad" binderror="onCoverImageError" />
-    <view class="inv-shade" style="background-image: {{invite.shade}};"></view>
+  <view class="inv-backdrop {{invite.precolored || !invite.cover || readyCoverSrc === invite.cover ? 'inv-reveal' : 'inv-wait'}}">
+    <image wx:if="{{invite.cover}}" class="inv-art {{invite.precolored && readyCoverSrc !== invite.cover ? 'inv-wait' : 'inv-reveal'}}" mode="aspectFill" fade-in="{{false}}" src="{{invite.cover}}" data-cover-src="{{invite.cover}}" bindload="onCoverImageLoad" binderror="onCoverImageError" />
+    <view class="inv-shade" style="background-image:{{invite.background}};"></view>
   </view>
 </template>
 <template name="invite-front">

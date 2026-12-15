@@ -1147,6 +1147,10 @@ Page({
     });
   },
 
+  getActivityForLoading(id) {
+    return this._activityList?.find(item => String(item._id) === String(id));
+  },
+
   // 从首页卡片进入详情。
   showDetail(e) {
     const activityId = e.currentTarget.dataset.id;

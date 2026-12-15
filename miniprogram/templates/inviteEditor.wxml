@@ -5,8 +5,8 @@
     <text class="inv-section-title">{{preview ? '邀请预览' : (activityId ? '编辑活动' : (copyMode ? '复制活动' : '创建活动'))}}</text>
   </view>
   <scroll-view type="list" scroll-y class="compose-scroll" show-scrollbar="{{false}}">
-    <view class="inv-stage" style="background-image:{{invite.background}};">
-      <template is="invite-cover" data="{{invite}}"/>
+    <view class="inv-stage" style="background-color:{{invite.base}};">
+      <template is="invite-cover" data="{{invite, readyCoverSrc}}"/>
       <block wx:if="{{preview}}">
         <template is="invite-front" data="{{invite}}"/>
         <view wx:if="{{form.poll || invite.poll}}" class="glass inv-block inv-more-content">

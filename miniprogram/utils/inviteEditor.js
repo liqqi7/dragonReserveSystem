@@ -1,7 +1,7 @@
 const service = require("../services/activity");
 const { buildEditForm, validateActivityForm, emptyCreateForm, normalizeSubItems, toLocalDateTime } = require("./activityForm");
 const { adaptActivity } = require("./activityEnrich");
-const { invitation } = require("./invitation");
+const { invitation, setInviteBar } = require("./invitation");
 const { pollMethods } = require("./invitePoll");
 
 const notify = title => wx.showToast({ title, icon: "none" });
@@ -41,6 +41,14 @@ function presentation(form, activity, cover, profile = {}) {
 }
 
 const editor = {
+  syncEditorBar() {
+    if (this._pageVisible === false || this._unloaded) return;
+    setInviteBar(this.data.step !== 1);
+  },
+  setCreationStep(step, patch, callback) {
+    this.setData({ ...patch, step }, callback);
+    this.syncEditorBar();
+  },
   onCoverImageLoad() {},
   onCoverImageError() {},
   ...pollMethods,
@@ -187,7 +195,7 @@ const editor = {
       if (this._unloaded) return;
       this._draftRevision = draft.revision;
       this._initialForm = JSON.stringify(this.data.form);
-      this.setData({ draft, draftOpen: true, step: 1, sheet: "" });
+      this.setCreationStep(1, { draft, draftOpen: true, sheet: "" });
     } catch (err) { notify(err.message || "草稿保存失败"); }
     finally { if (!this._unloaded) this.setData({ submitting: false }); }
   },
@@ -196,13 +204,13 @@ const editor = {
     if (!form || !Array.isArray(form.subItems)) return notify("草稿格式异常，请新建活动");
     this._draftRevision = revision;
     this._initialForm = JSON.stringify(form);
-    this.setData({ step: 2, draftOpen: false, form, copyMode: false });
+    this.setCreationStep(2, { draftOpen: false, form, copyMode: false });
     this.rebuild();
   },
   newDraft() {
     this._draftRevision = null;
     this._draftImage = "";
-    this.setData({ step: 1, draftOpen: false, form: emptyCreateForm(), copyMode: false, selectedArt: null });
+    this.setCreationStep(1, { draftOpen: false, form: emptyCreateForm(), copyMode: false, selectedArt: null });
     this.prepareCoverImages();
   },
   async copyFrom(id) {
@@ -213,7 +221,7 @@ const editor = {
       const activity = adaptActivity(raw);
       const form = copyForm(activity);
       this._draftImage = activity.activityCover?.imageUrl;
-      this.setData({ form, copyMode: true, step: 2 });
+      this.setCreationStep(2, { form, copyMode: true });
       this.rebuild();
     } catch (err) { notify(err.message || "复制失败"); }
     finally { if (!this._unloaded) this.setData({ copying: false }); }

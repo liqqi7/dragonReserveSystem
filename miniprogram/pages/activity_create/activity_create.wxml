@@ -23,7 +23,8 @@
     <view wx:else>
       <view class="inv-row gallery-title"><text class="d-title">选择一张封面</text><text class="d-action" bindtap="showDraft">我的草稿</text></view>
       <view class="selected-preview">
-        <image wx:if="{{selectedArt || covers.length}}" class="cover-image" src="{{selectedArt.imageUrl || covers[0].imageUrl}}" mode="aspectFill"/>
+        <view wx:if="{{loadingCovers}}" class="cover-skeleton preview-loading" aria-label="封面加载中"><view class="cover-skeleton-shimmer {{coverSkeletonShimmerRunning ? 'cover-skeleton-shimmer--running' : ''}}"></view></view>
+        <image wx:elif="{{selectedArt || covers.length}}" class="cover-image" src="{{selectedArt.imageUrl || covers[0].imageUrl}}" mode="aspectFill"/>
         <text wx:if="{{selectedArt}}" class="art-label">已选择</text>
       </view>
           <scroll-view id="categoryScroller" type="list" scroll-x="{{true}}" enable-flex="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}" fast-deceleration="{{true}}" bounces="{{false}}" min-drag-distance="8" class="categories"><view list-item class="category-edge-spacer"></view><view wx:for="{{categories}}" wx:key="*this" list-item class="category-slot"><view class="category {{category === item ? 'category--active' : ''}}" data-category="{{item}}" bindtap="categoryTap"><text>{{item}}</text></view></view><view list-item class="category-edge-spacer"></view></scroll-view>

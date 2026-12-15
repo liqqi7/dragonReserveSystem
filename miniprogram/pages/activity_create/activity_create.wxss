@@ -45,3 +45,4 @@ page { height:100%; background:#FFFFFF; }
 .cover { width:211.54rpx; height:184.62rpx; margin-bottom:19.23rpx; }
 .cover-outline, .cover, .cover-media, .cover-skeleton { border-radius:23.08rpx; }
 .gallery-dock { padding:15.38rpx 30.77rpx 30.77rpx; background:#fff; }
+.selected-preview .preview-loading { border-radius: 30.77rpx; }

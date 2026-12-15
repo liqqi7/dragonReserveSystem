@@ -10,33 +10,33 @@ const detailSource = fs.readFileSync(path.join(__dirname, "../utils/activityDeta
 const activityServiceSource = fs.readFileSync(path.join(__dirname, "../services/activity.js"), "utf8");
 const pageDir = path.join(__dirname, "../pages/activity_detail");
 const js = fs.readFileSync(path.join(pageDir, "activity_detail.js"), "utf8");
-const wxml = ["activity_detail.wxml", "body.wxml", "sheets.wxml", "location.wxml", "../../templates/invitation.wxml"]
+const wxml = ["activity_detail.wxml", "loading.wxml", "body.wxml", "sheets.wxml", "location.wxml", "../../templates/invitation.wxml"]
   .map(file => fs.readFileSync(path.join(pageDir, file), "utf8")).join("\n");
 const actions = fs.readFileSync(path.join(pageDir, "inviteActions.js"), "utf8");
 const wxss = readWxss(path.join(pageDir, "activity_detail.wxss"));
 const pageJson = JSON.parse(fs.readFileSync(path.join(pageDir, "activity_detail.json"), "utf8"));
 
-test("activity detail loading state matches the prototype skeleton and reuses the cover shimmer", () => {
-  assert.match(wxml, /wx:if="\{\{loading \|\| detailSkeletonLeaving\}\}" id="qaActivityDetailSkeleton" class="detail-skeleton-screen \{\{detailSkeletonLeaving \? 'detail-skeleton-screen--leaving' : ''\}\}"/);
-  assert.doesNotMatch(wxml, /<text class="state-text">加载中…<\/text>/);
-  for (const className of [
-    "detail-skeleton-hero",
-    "detail-skeleton-hero-copy",
-    "detail-skeleton-panel",
-    "detail-skeleton-facts-row",
-    "detail-skeleton-location-card",
-    "detail-skeleton-weather-card",
-    "detail-skeleton-bottom-bar"
-  ]) {
-    assert.match(wxml, new RegExp(`class="[^"]*${className}`));
+test("loading follows the D2 invitation structure and the same line boxes", () => {
+  const skeleton = fs.readFileSync(path.join(pageDir, "loading.wxml"), "utf8");
+  assert.match(skeleton, /loading \|\| detailSkeletonLeaving/);
+  assert.match(skeleton, /qaActivityDetailSkeleton/);
+  assert.match(skeleton, /bindtap="onTapBack"/);
+  assert.doesNotMatch(skeleton, /<map|detail-skeleton-(facts-row|panel|hero-copy)|bindtap="onTapPrimaryAction"/);
+  let cursor = -1;
+  for (const part of ["inv-heading", "inv-status", "loading-title", "inv-calendar", "loading-invitation",
+                      "inv-project", "inv-members", "inv-faces", "location-card", "weather-card"]) {
+    const next = skeleton.indexOf(part, cursor + 1);
+    assert.ok(next > cursor, part);
+    cursor = next;
   }
-  assert.match(wxss, /\.detail-skeleton-hero\s*\{[^}]*height:\s*750rpx;[^}]*background:\s*#1a1d24;/s);
-  assert.match(wxss, /\.detail-skeleton-hero-copy\s*\{[^}]*top:\s*373\.08rpx;[^}]*right:\s*38\.46rpx;[^}]*left:\s*38\.46rpx;/s);
-  assert.match(wxss, /\.detail-skeleton-panel\s*\{[^}]*top:\s*642\.31rpx;[^}]*padding:\s*30\.77rpx;[^}]*border-radius:\s*46\.15rpx 46\.15rpx 0 0;/s);
-  assert.match(wxss, /\.detail-skeleton-location-card\s*\{\s*height:\s*388\.46rpx;/s);
-  assert.match(wxss, /\.detail-skeleton-weather-card\s*\{\s*height:\s*192\.31rpx;/s);
-  assert.match(wxss, /\.detail-skeleton-block\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*hidden;[^}]*background-color:\s*#eaecef;/s);
-  assert.doesNotMatch(wxss, /\.detail-skeleton-block\s*\{[^}]*animation-/s);
+  const rules = readRules(path.join(pageDir, "activity_detail.wxss"));
+  assert.equal(rules[".loading-body"].height, rules[".inv-body"]["line-height"]);
+  assert.equal(rules[".loading-line"].height, rules[".inv-strong"]["line-height"]);
+  assert.equal(rules[".loading-title-line"].height, rules[".inv-title"]["line-height"]);
+  assert.equal(rules[".loading-section"].height, rules[".inv-section-title"]["line-height"]);
+  assert.equal(rules[".loading-capacity"].height, rules[".inv-small"]["line-height"]);
+  assert.equal(parseFloat(rules[".loading-date"].height),
+    parseFloat(rules[".inv-month"]["line-height"]) + parseFloat(rules[".inv-day"]["line-height"]));
   const shimmerRule = Object.entries(readRules(path.join(pageDir, "activity_detail.wxss"))[".detail-skeleton-shimmer"])
     .map(([key, value]) => `${key}: ${value};`).join("\n");
   assert.match(shimmerRule, /position:\s*absolute;/);
@@ -51,16 +51,14 @@ test("activity detail loading state matches the prototype skeleton and reuses th
 });
 
 test("activity detail skeleton keeps its bottom actions visible and crossfades into content", () => {
-  assert.match(wxml, /class="detail-skeleton-bottom-bar" style="height: calc\(107\.69rpx \+ \{\{bottomBarSafeAreaRpx\}\}rpx\); padding-bottom: \{\{bottomBarSafeAreaRpx\}\}rpx"/);
-  assert.match(wxml, /class="detail-skeleton-block detail-skeleton-share-button"/);
-  assert.match(wxml, /class="detail-skeleton-block detail-skeleton-primary-button"/);
-  assert.match(wxss, /\.detail-skeleton-bottom-bar\s*\{[^}]*position:\s*absolute;[^}]*right:\s*0;[^}]*bottom:\s*0;[^}]*left:\s*0;[^}]*z-index:\s*4;/s);
-  assert.match(wxss, /\.detail-skeleton-share-button\s*\{[^}]*left:\s*38\.46rpx;[^}]*width:\s*184\.62rpx;/s);
-  assert.match(wxss, /\.detail-skeleton-primary-button\s*\{[^}]*left:\s*238\.46rpx;[^}]*width:\s*473\.08rpx;/s);
+  assert.match(wxml, /class="inv-dock loading-dock"[^>]*bottomBarSafeAreaRpx \+ 11\.54/);
+  assert.match(wxml, /class="inv-share"><\/view>/);
+  assert.match(wxml, /layout.manage && !layout.cancelled/);
+  assert.match(wxml, /class="inv-button loading-fill"/);
   assert.match(wxml, /wx:if="\{\{activity \|\| loadError\}\}" class="detail-content-layer \{\{activity && !detailContentVisible \? 'detail-content-layer--hidden' : 'detail-content-layer--visible'\}\}"/);
-  assert.match(wxss, /\.detail-skeleton-screen\s*\{[^}]*opacity:\s*1;[^}]*transition:\s*opacity 280ms ease-out;/s);
+  assert.match(wxss, /\.detail-skeleton-screen\s*\{[^}]*opacity:\s*1;[^}]*transition:\s*opacity 350ms ease-out;/s);
   assert.match(wxss, /\.detail-skeleton-screen--leaving\s*\{[^}]*opacity:\s*0;/s);
-  assert.match(wxss, /\.detail-content-layer\s*\{[^}]*opacity:\s*0;[^}]*transition:\s*opacity 280ms ease-out;/s);
+  assert.match(wxss, /\.detail-content-layer\s*\{[^}]*opacity:\s*0;[^}]*transition:\s*opacity 350ms ease-out;/s);
   assert.match(wxss, /\.detail-content-layer--visible\s*\{[^}]*opacity:\s*1;/s);
   assert.match(js, /applyActivity\(activity, \(\) => this\.startDetailEntranceTransition\(\)\)/);
   const entranceStart = js.indexOf("  startDetailEntranceTransition() {");

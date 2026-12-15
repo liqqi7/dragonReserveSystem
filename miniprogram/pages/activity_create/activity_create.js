@@ -10,6 +10,7 @@ const CATEGORIES = ["推荐", "派对", "运动", "外出", "游戏", "电影", 
 const STEP_TRANSITION_DURATION = 320;
 const SUBITEMS_LAYOUT_ANIMATION_MS = 360;
 const { editor } = require("../../utils/inviteEditor");
+const { applyCoverTheme } = require("../../utils/invitation");
 Page({
   ...editor,
   data: {
@@ -48,6 +49,7 @@ Page({
   },
   onShow() {
     this._pageVisible = true;
+    this.syncEditorBar();
     this._coverPageVisible = true;
     this.prepareCoverImages();
     this.startCoverSkeletonShimmer();
@@ -178,6 +180,8 @@ Page({
     tick();
   },
   onCoverImageLoad(e) {
+    const source = e.currentTarget.dataset.coverSrc;
+    if (source) return applyCoverTheme(this, source);
     this.updateCoverImageState(e.currentTarget.dataset.id, "loaded");
   },
   onCoverImageError(e) {
@@ -340,7 +344,7 @@ Page({
     clearTimeout(this._stepTransitionTimer);
     const leavingScrollTop = this._stepScrollTop || 0;
     this._stepScrollTop = 0;
-    this.setData({ step: targetStep, leavingStep: currentStep, leavingScrollTop, stepTransitioning: true, stepTransitionDirection }, () => {
+    this.setCreationStep(targetStep, { leavingStep: currentStep, leavingScrollTop, stepTransitioning: true, stepTransitionDirection }, () => {
       if (targetStep === 1) {
         this.configureCategoryScroller();
         this.prepareCoverImages();

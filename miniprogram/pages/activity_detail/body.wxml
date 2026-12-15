@@ -1,5 +1,5 @@
 <import src="../../templates/invitation.wxml"/>
-<template is="invite-cover" data="{{invite}}"/>
+<template is="invite-cover" data="{{invite, readyCoverSrc}}"/>
 <block wx:if="{{!albumOpen}}"><template is="invite-front" data="{{invite}}"/></block>
 <view class="inv-more-content">
   <block wx:if="{{invite.cancelled}}">

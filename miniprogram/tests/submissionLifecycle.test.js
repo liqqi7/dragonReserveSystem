@@ -45,6 +45,7 @@ function createFixture(name) {
     setTimeout,
     clearTimeout,
     require: name => {
+      if (name === "../../utils/inviteEditor") return require("../utils/inviteEditor");
       if (name === "../../services/activity") return services.exports;
       if (name === "../../services/logger") return { logPageError: (...args) => logs.push(args) };
       if (name === "../../utils/activityForm") return {
