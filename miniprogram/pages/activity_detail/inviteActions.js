@@ -4,7 +4,8 @@ const { signupOptions, applyCoverTheme } = require("../../utils/invitation");
 const { pollMethods } = require("../../utils/invitePoll");
 
 const actions = {
-  loginMemory: ["登录后继续", "登录后即可投稿活动记忆。", "微信登录"],
+  loginMemory: ["登录后继续", "投稿活动记忆需要成员权限，请先登录微信。", "微信登录"],
+  memoryPermission: ["已登录，暂无投稿权限", "当前账号是游客。请在「我的」中输入邀请码获取成员权限后再投稿。", "去获取权限"],
   login: ["登录后继续", "登录后即可报名参加这场活动。", "微信登录"],
   permission: ["暂无报名权限", "请前往「我的」查看会员身份。", "去我的"],
   exit: ["退出本人报名", "退出后将释放活动和所选项目的名额。", "确认退出"],
@@ -61,8 +62,18 @@ module.exports = {
     if (this.data.busy || this.data.sheet !== "confirm" || this.data.confirmation.activityId !== this.data.activity?._id) return;
     const { action, person } = this.data.confirmation;
     const id = this.data.activity._id;
-    if (action === "loginMemory") { this.closeSheet(); this._resumePost = true; return this.onSignupLoginConfirm(); }
-    if (action === "login") { this.closeSheet(); return this.onSignupLoginConfirm(); }
+    if (action === "login" || action === "loginMemory") return this.onSignupLoginConfirm(action);
+    if (action === "memoryPermission") {
+      const state = getApp().globalData;
+      state.pendingCreateAccessAction = "permission";
+      return wx.switchTab({
+        url: "/pages/profile/profile",
+        fail: () => {
+          state.pendingCreateAccessAction = "";
+          toast("请前往「我的」获取权限");
+        }
+      });
+    }
     if (action === "permission") return wx.switchTab({ url: "/pages/profile/profile" });
     if (action === "copy") {
       this.closeSheet();
@@ -168,7 +179,14 @@ module.exports = {
     wx.navigateTo({ url: "/pages/memory_detail/memory_detail?id=" + item.postId + "&media_id=" + item.id });
   },
   postMoment() {
-    if (!getApp().globalData.isAuthenticated) return this.ask("loginMemory");
-    wx.navigateTo({ url: "/pages/memory_create/memory_create?activity_id=" + this.data.activityId });
+    // A successful first login yields a guest session, not membership.
+    const { accessToken, userRole, isAuthenticated } = getApp().globalData;
+    if (!accessToken) return this.ask("loginMemory");
+    if (!isAuthenticated || !["user", "admin"].includes(userRole)) return this.ask("memoryPermission");
+    this.closeSheet();
+    wx.navigateTo({
+      url: "/pages/memory_create/memory_create?activity_id=" + this.data.activityId,
+      fail: () => toast("无法打开投稿页，请重试")
+    });
   }
 };

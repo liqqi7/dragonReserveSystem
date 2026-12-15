@@ -894,29 +894,30 @@ Page({
   },
   showSignupPermissionDenied() { this.ask("permission"); },
 
-  onSignupLoginConfirm() {
-    wx.showLoading({ title: "登录中...", mask: true });
-    authService.loginWithWechat(app)
-      .then(() => {
-        wx.hideLoading();
-        this.syncUser();
-        if (this._resumePost) {
-          this._resumePost = false;
-          return this.postMoment();
-        }
-        this.refreshDetail({ silent: true }).finally(() => {
-          if (this.data.activity) this.directSignup(this.data.activity);
-        });
-      })
-      .catch((err) => {
-        this._resumePost = false;
-        wx.hideLoading();
-        wx.showToast({
-          title: (err && err.message) || "微信登录失败",
-          icon: "none",
-          duration: 3000
-        });
+  async onSignupLoginConfirm(action) {
+    const id = this.data.activityId;
+    const stillOpen = () => !this._detailUnloaded && !this._detailHidden &&
+      this.data.activityId === id && this.data.sheet === "confirm" &&
+      this.data.confirmation?.action === action;
+    this.setData({ busy: true });
+    try {
+      await authService.loginWithWechat(app);
+    } catch (err) {
+      if (stillOpen()) wx.showToast({
+        title: err?.message || "微信登录失败，请重试", icon: "none", duration: 3000
       });
+      return;
+    } finally {
+      if (!this._detailUnloaded) this.setData({ busy: false });
+    }
+    if (!stillOpen()) return;
+    this.syncUser();
+    if (action === "loginMemory") return this.postMoment();
+    this.closeSheet();
+    await this.refreshDetail({ silent: true });
+    if (!this._detailUnloaded && !this._detailHidden && this.data.activityId === id && this.data.activity) {
+      this.directSignup(this.data.activity);
+    }
   },
 
   directSignup(activity, selectedIds) {
