@@ -3,6 +3,11 @@ const { request } = require("./request");
 const activityRankingInFlight = new Map();
 let pigeonRankingInFlight = null;
 
+function invalidateRankings() {
+  activityRankingInFlight.clear();
+  pigeonRankingInFlight = null;
+}
+
 function getActivityRanking({ offset = 0, limit = 8 } = {}) {
   const key = `${offset}:${limit}`;
   if (activityRankingInFlight.has(key)) return activityRankingInFlight.get(key);
@@ -30,6 +35,7 @@ function getPigeonRanking() {
 
 
 module.exports = {
+  invalidateRankings,
   getActivityRanking,
   getPigeonRanking
 };

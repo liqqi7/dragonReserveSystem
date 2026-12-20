@@ -24,25 +24,31 @@
 <include src="../../templates/invitePoll.wxml" />
 
 <invite-sheet wx:if="{{sheet === 'people'}}" id="qaParticipantsDrawer" title="{{invite.ended ? '到场明细' : (activity.status === '进行中' ? '签到台' : '参与人员')}}" size="high" safe="{{safeBottomRpx}}" bindclose="closeSheet">
-  <view class="d-summary">
-    <view class="inv-row"><text class="d-title">{{invite.upcoming ? '已报名' : '已到场'}}</text><text class="d-title">{{invite.upcoming ? invite.count : activity.checkinCount}} / {{invite.upcoming ? (invite.capacity || '不限') : invite.count}} 人</text></view>
-    <view class="inv-track d-progress"><view class="inv-fill" style="width:{{invite.upcoming ? (invite.capacity ? 100 * invite.count / invite.capacity : 100) : invite.attendance}}%;"></view></view>
+  <view wx:if="{{rosterError}}" class="d-confirm">
+    <text class="d-text">{{rosterError}}</text>
+    <view class="d-actions inv-block"><button class="d-primary" bindtap="openParticipantsDrawer"><text>重新加载名单</text></button></view>
   </view>
-  <block wx:for="{{participantDrawerList}}" wx:key="rowKey">
-    <view wx:if="{{item.groupLabel}}" class="inv-section"><text class="d-title">{{item.groupLabel}}</text></view>
-    <view class="d-line">
-      <image class="d-pic" src="{{item.avatarUrl}}" mode="aspectFill"/>
-      <view class="d-flex member-copy">
-        <text class="d-text">{{item.name}}{{item.userId === activity.createdBy ? ' · 发起人' : ''}}</text>
-        <text class="d-label">{{invite.upcoming ? (item.projects || '已报名') : (item.checkedInAt || '未签到')}}</text>
-        <text wx:if="{{item.checkinLocationName}}" class="d-label">{{item.checkinLocationName}}</text>
-        <text wx:if="{{item.note}}" class="d-hint">附言 · {{item.note}}</text>
-      </view>
-      <text class="d-action" wx:if="{{isAdmin && !invite.upcoming && !invite.cancelled}}" data-index="{{index}}" data-action="{{item.checkedInAt ? 'undo' : 'check'}}" bindtap="personAction">{{item.checkedInAt ? '撤销签到' : '补签'}}</text>
-      <text class="d-action" wx:if="{{canManageActivity && !invite.ended && !invite.cancelled && item.userId !== myUserId}}" data-index="{{index}}" data-action="remove" bindtap="personAction">移除</text>
+  <block wx:else>
+    <view class="d-summary">
+      <view class="inv-row"><text class="d-title">{{invite.upcoming ? '已报名' : '已到场'}}</text><text class="d-title">{{invite.upcoming ? invite.count : activity.checkinCount}} / {{invite.upcoming ? (invite.capacity || '不限') : invite.count}} 人</text></view>
+      <view class="inv-track d-progress"><view class="inv-fill" style="width:{{invite.upcoming ? (invite.capacity ? 100 * invite.count / invite.capacity : 100) : invite.attendance}}%;"></view></view>
     </view>
+    <block wx:for="{{participantDrawerList}}" wx:key="rowKey">
+      <view wx:if="{{item.groupLabel}}" class="inv-section"><text class="d-title">{{item.groupLabel}}</text></view>
+      <view class="d-line">
+        <image class="d-pic" src="{{item.avatarUrl}}" mode="aspectFill"/>
+        <view class="d-flex member-copy">
+          <text class="d-text">{{item.name}}{{item.userId === activity.createdBy ? ' · 发起人' : ''}}</text>
+          <text class="d-label">{{invite.upcoming ? (item.projects || '已报名') : (item.checkedInAt || '未签到')}}</text>
+          <text wx:if="{{item.checkinLocationName}}" class="d-label">{{item.checkinLocationName}}</text>
+          <text wx:if="{{item.note}}" class="d-hint">附言 · {{item.note}}</text>
+        </view>
+        <text class="d-action" wx:if="{{isAdmin && !invite.upcoming && !invite.cancelled}}" data-id="{{item.id}}" data-action="{{item.checkedInAt ? 'undo' : 'check'}}" bindtap="personAction">{{item.checkedInAt ? '撤销签到' : '补签'}}</text>
+        <text class="d-action" wx:if="{{canManageActivity && !invite.ended && !invite.cancelled && item.userId !== myUserId}}" data-id="{{item.id}}" data-action="remove" bindtap="personAction">移除</text>
+      </view>
+    </block>
+    <text wx:if="{{!invite.count}}" class="d-hint">还没有人报名</text>
   </block>
-  <text wx:if="{{!invite.count}}" class="d-hint">还没有人报名</text>
 </invite-sheet>
 
 <invite-sheet wx:if="{{sheet === 'share'}}" title="分享邀请函" safe="{{safeBottomRpx}}" bindclose="closeSheet">

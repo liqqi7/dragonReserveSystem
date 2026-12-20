@@ -121,6 +121,7 @@ Page({
     projectMembersDrawerMaxHeightRpx: 1384.62,
     projectMemberTitle: "",
     participantDrawerList: [],
+    rosterError: "",
     participantCurrentText: "0",
     participantMaxText: "",
     participantHasLimit: false,
@@ -494,7 +495,8 @@ Page({
         if (this._detailUnloaded || requestId !== this._detailRequestId) return;
         const myUserId = app.globalData.userId || wx.getStorageSync("userId") || "";
         const activity = enrichSingleActivity(raw, myUserId);
-        this.applyActivity(activity, this.data.loading ? () => this.startDetailEntranceTransition() : undefined);
+        this.applyActivity(activity, this.data.loading ? () => this.startDetailEntranceTransition() : undefined, options.rosterOnly);
+        return true;
       })
       .catch((err) => {
         if (this._detailUnloaded || requestId !== this._detailRequestId) return;
@@ -503,6 +505,7 @@ Page({
         if (!silent || options.reportError) {
           wx.showToast({ title: (err && err.message) || "刷新失败", icon: "none" });
         }
+        return false;
       })
       .finally(() => {
         if (!this._detailUnloaded && requestId === this._detailRequestId && this._detailLoadingVisible) {
@@ -512,7 +515,10 @@ Page({
       });
   },
 
-  applyActivity(activity, onApplied) {
+  applyActivity(activity, onApplied, rosterOnly = false) {
+    const previous = this.data.activity;
+    const keepDistance = rosterOnly && previous &&
+      previous.locationLatitude === activity.locationLatitude && previous.locationLongitude === activity.locationLongitude;
     const canManageActivity = this.resolveCanManageActivity(activity);
     const max = activity.maxParticipants;
     const n = (activity.participants || []).length;
@@ -551,7 +557,7 @@ Page({
     const invite = invitation(activity, this.data.myUserId);
     rememberBase(this.data.activityId, invite.base, loadingLayout(this.data.activityId, activity));
     if (invite.ended) {
-      // Keep the recent-first order within each group and the action indices in sync.
+      // Keep the recent-first order within each group.
       participantDrawerList.sort((a, b) => Number(!!b.checkedInAt) - Number(!!a.checkedInAt));
       const present = participantDrawerList.filter(person => person.checkedInAt).length;
       if (present) participantDrawerList[0].groupLabel = `已签到 · ${present} 人`;
@@ -607,6 +613,7 @@ Page({
       loadError: "",
       canManageActivity,
       participantDrawerList,
+      rosterError: "",
       participantCurrentText,
       participantMaxText,
       participantHasLimit,
@@ -625,7 +632,7 @@ Page({
       primaryActionLabel: primaryAction.label,
       primaryActionDisabled: primaryAction.disabled,
       primaryActionType: primaryAction.action,
-      locationDistanceText: "",
+      locationDistanceText: keepDistance ? this.data.locationDistanceText : "",
       sharePreviewImageUrl: useLocalShareImage ? localShareImage : shareSource,
       weather: buildWeatherView(resolveActivityWeather(activity))
     }, () => {
@@ -636,9 +643,9 @@ Page({
       this._published = false;
       wx.showToast({ title: "已发布，邀请朋友一起参加", icon: "none" });
     }
-    if (invite.ended) this.loadAlbum();
+    if (invite.ended && (!rosterOnly || previous?.status !== "已结束")) this.loadAlbum();
     if (useLocalShareImage) this.preloadLocalTestShareImage(shareSource);
-    this.loadLocationDistance(activity);
+    if (!keepDistance) this.loadLocationDistance(activity);
   },
 
   preloadLocalTestShareImage(source) {
@@ -832,6 +839,9 @@ Page({
 
   openParticipantsDrawer() {
     this.setData({ sheet: "people" });
+    if (["进行中", "已结束"].includes(this.data.activity?.status)) {
+      return this.refreshDetail({ silent: true, reportError: true, rosterOnly: true });
+    }
   },
 
   closeParticipantsDrawer() {

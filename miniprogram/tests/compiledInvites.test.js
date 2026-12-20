@@ -73,6 +73,25 @@ test("D2 compiled views expose the expected controls and content for A01–H11",
         }
         if (code === "A01") assert.equal(tree.split('"class":"cover"').length - 1,9);
         if (code === "C01") assert.ok(!tree.includes("optionalProjects"));
+        if (code === "D01" || code === "D11") {
+          const action = code === "D01" ? "check" : "undo";
+          const nodes = [];
+          function visit(node) {
+            if (node.attr?.bindtap === "personAction" && node.attr["data-action"] === action) {
+              nodes.push(node.attr["data-id"]);
+            }
+            node.children?.forEach(visit);
+          }
+          visit(JSON.parse(tree));
+          assert.deepEqual(nodes, data.participantDrawerList.map(row => row.id));
+          input.rosterError = "请重新加载名单";
+          const stale = JSON.stringify(render(input));
+          assert.ok(stale.includes("重新加载名单") && stale.includes('"bindtap":"openParticipantsDrawer"'));
+          assert.ok(!stale.includes("personAction"));
+          input.rosterError = "";
+          input.isAdmin = false;
+          assert.ok(!JSON.stringify(render(input)).includes("personAction"));
+        }
         if (code === "D08") assert.ok(!tree.includes("submitVote"));
         if (code === "A06") {
           assert.ok(tree.includes('"type":"number"') && tree.includes("commitQuota"));

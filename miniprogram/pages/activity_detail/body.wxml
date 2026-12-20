@@ -9,7 +9,10 @@
     <view wx:if="{{albumOpen}}" class="album-heading"><text class="inv-section-title">{{invite.name}}</text><text class="inv-note">{{invite.date}} · {{album.length}} 个瞬间</text></view>
     <block wx:else>
       <text class="inv-body center">{{invite.date}} · {{invite.place}}</text>
-      <view class="glass inv-row inv-block" bindtap="openParticipantsDrawer">
+      <view wx:if="{{rosterError}}" class="glass inv-block" bindtap="openParticipantsDrawer">
+        <text class="inv-body">{{rosterError}} ›</text>
+      </view>
+      <view wx:else class="glass inv-row inv-block" bindtap="openParticipantsDrawer">
         <view class="stat"><text class="inv-section-title">{{invite.count}}</text><text class="inv-small">报名人数</text></view>
         <view class="stat"><text class="inv-section-title">{{activity.checkinCount}}</text><text class="inv-small">到场人数</text></view>
         <view class="stat"><text class="inv-section-title">{{invite.attendance}}%</text><text class="inv-small">到场率</text></view>

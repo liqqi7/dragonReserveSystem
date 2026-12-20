@@ -1,4 +1,5 @@
 const service = require("../../services/activity");
+const { invalidateRankings } = require("../../services/stats");
 const memory = require("../../services/memory");
 const { signupOptions, applyCoverTheme } = require("../../utils/invitation");
 const { pollMethods } = require("../../utils/invitePoll");
@@ -52,9 +53,13 @@ module.exports = {
     this.ask(action);
   },
   personAction(e) {
-    const { action, index } = e.currentTarget.dataset;
-    const person = this.data.participantDrawerList[index];
-    if (!person || (action === "remove" ? !this.data.canManageActivity : !this.data.isAdmin)) return;
+    const { action, id } = e.currentTarget.dataset;
+    if (this.data.sheet !== "people" || this.data.rosterError || this.data.busy) return;
+    if (action === "remove" ? !this.data.canManageActivity : !this.data.isAdmin) return;
+    const person = this.data.participantDrawerList.find(row => row.id && String(row.id) === String(id));
+    if (!person || (action !== "remove" && !!person.checkedInAt !== (action === "undo"))) {
+      return toast("名单已变化，请重新选择");
+    }
     if (action === "remove" && String(person.userId) === String(this.data.myUserId)) return this.onTapCancelSignup();
     this.ask(action, { id: person.id, name: person.name });
   },
@@ -79,16 +84,61 @@ module.exports = {
       this.closeSheet();
       return wx.navigateTo({ url: "/pages/activity_create/activity_create?copy=" + encodeURIComponent(id) });
     }
+    if (action === "check" || action === "undo") return this.updateCheckin(action, person.id);
     const calls = {
       pause: () => service.updateActivity(id, { signup_enabled: false }),
       resume: () => service.updateActivity(id, { signup_enabled: true }),
       cancel: () => service.cancelActivity(id),
       exit: () => service.removeParticipant(id, person.id),
-      remove: () => service.removeParticipant(id, person.id),
-      check: () => service.adminCheckinParticipant(id, person.id),
-      undo: () => service.adminCancelCheckinParticipant(id, person.id)
+      remove: () => service.removeParticipant(id, person.id)
     };
-    return this.runAction(calls[action], ["check", "undo", "remove"].includes(action) ? "people" : "");
+    return this.runAction(calls[action], action === "remove" ? "people" : "");
+  },
+  async updateCheckin(action, participantId) {
+    const { activity, isAdmin, participantDrawerList, confirmation } = this.data;
+    const row = participantDrawerList.find(p => p.id === participantId);
+    const undo = action === "undo";
+    if (!isAdmin || !["进行中", "已结束"].includes(activity.status) || !row || !!row.checkedInAt !== undo) {
+      this.openParticipantsDrawer();
+      return toast("名单或权限已变化，请重新确认");
+    }
+    this.setData({ busy: true });
+    try {
+      const submit = undo ? service.adminCancelCheckinParticipant : service.adminCheckinParticipant;
+      let result;
+      try {
+        await submit(activity._id, participantId);
+      } catch (error) {
+        if (error.statusCode === 0) result = "网络中断";
+        else if ([404, 409].includes(error.statusCode)) result = "名单已变化";
+        else {
+          if (!this._detailUnloaded) toast(error.message || "操作失败，请重试");
+          return;
+        }
+      }
+      invalidateRankings();
+      if (this._detailUnloaded) return;
+      const success = undo ? "已撤销签到" : "补签成功";
+      const matches = () => this.data.participantDrawerList.some(p =>
+        p.id === participantId && Boolean(p.checkedInAt) === (action === "check"));
+      const refresh = () => this.refreshDetail({ silent: true, rosterOnly: true });
+      let refreshed = await refresh();
+      if (this._detailUnloaded) return;
+      if (!result && refreshed !== undefined && (!refreshed || !matches())) {
+        // Retry one failed or stale read, never the write.
+        refreshed = await refresh();
+      }
+      if (this._detailUnloaded) return;
+      if (refreshed === false) {
+        this.setData({ rosterError: (result || success) + "，请重新加载名单" });
+      }
+      if (this.data.sheet === "confirm" && this.data.confirmation === confirmation) {
+        this.setData({ sheet: "people" });
+        if (refreshed) toast(result || (matches() ? success : "签到状态已变化，请核对名单"));
+      }
+    } finally {
+      if (!this._detailUnloaded) this.setData({ busy: false });
+    }
   },
   async runAction(call, next = "") {
     if (this.data.busy) return;
