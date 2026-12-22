@@ -67,6 +67,13 @@ function pickCardMediaMetaFromDataset(dataset, mediaType) {
 }
 
 
+const coverColors = require("../../utils/inviteColors");
+const GUIDE_KEY = "home-group-switch-v1:";
+const HOME_GROUPS = [
+  {key: "joined", title: "我参与的"}, {key: "accepting", title: "可报名"},
+  {key: "notStarted", title: "未开始"}, {key: "ended", title: "已结束"}
+];
+
 Page({
   data: {
     groupedActivities: { joined: [], accepting: [], notStarted: [], ended: [] },
@@ -74,7 +81,14 @@ Page({
     endedHasMore: false,
     statusBarHeight: 0,
     focusedCardIndex: { joined: 0, accepting: 0, notStarted: 0, ended: 0 },
-    homeToolIndex: 0,
+    homeGroup: "joined",
+    homeGroups: HOME_GROUPS,
+    homeTitles: Object.fromEntries(HOME_GROUPS.map(item => [item.key, item.title])),
+    homeListMode: false,
+    homeGuide: true,
+    homeSheet: "",
+    homePeople: [],
+    homeAnchor: "",
     mainRefresherTriggered: false,
     mainRefresherHint: "下拉刷新",
     myUserId: "", // 当前用户 ID，用于匹配报名记录
@@ -140,6 +154,7 @@ Page({
   },
 
   onShow() {
+    wx.setNavigationBarColor?.({ frontColor: "#ffffff", backgroundColor: "#241D32" });
     this._pageVisible = true;
     this._ensureHomePresentationDiagnostics();
     this._loadGeneration = (this._loadGeneration || 0) + 1;
@@ -151,7 +166,9 @@ Page({
     ));
     const isAdmin = app.globalData.userRole === "admin";
     const myUserId = app.globalData.userId || wx.getStorageSync("userId") || "";
-    this.setData({ isAdmin, myUserId }, () => {
+    const guide = this._guideOwner === myUserId ? this.data.homeGuide : this._readHomeGuide(myUserId);
+    this._guideOwner = myUserId;
+    this.setData({ isAdmin, myUserId, homeGuide: guide }, () => {
       this.loadActivityListByCachePolicy();
       this.consumePendingCreateActivity();
     });
@@ -185,13 +202,14 @@ Page({
   loadActivityListByCachePolicy() {
     const owner = String(this.data.myUserId || "");
     if (this._homeListOwner !== undefined && this._homeListOwner !== owner) {
+      this._homePicked = false;
       this._activityList = []; this._allEndedActivities = [];
       this._lastRawListSignature = null;
       this._focusedCardActivityIds = {};
       this.setData({ groupedActivities: { joined: [], accepting: [], notStarted: [], ended: [] },
         groupSectionVisibility: { joined: false, accepting: false, notStarted: false, ended: false },
         focusedCardIndex: { joined: 0, accepting: 0, notStarted: 0, ended: 0 },
-    homeToolIndex: 0, homeListLoading: true });
+        homeGroup: "joined", homeListMode: false, homeListLoading: true });
     }
     this._homeListOwner = owner;
     // Render any valid cached list first; always refresh in the background.
@@ -200,6 +218,7 @@ Page({
   },
 
   onHide() {
+    this.closeHomeSheet();
     this._pageVisible = false;
     this._loadGeneration = (this._loadGeneration || 0) + 1;
     this._finishColdStartCardEntrance();
@@ -246,10 +265,62 @@ Page({
     tabBar.setData({ hidden: nextHidden });
   },
 
-  onHomeToolsSwiperChange(e) {
-    const current = e && e.detail && e.detail.current;
-    if (!Number.isInteger(current) || current < 0 || current > 1) return;
-    if (current !== this.data.homeToolIndex) this.setData({ homeToolIndex: current });
+  _readHomeGuide(userId) {
+    try {
+      return !wx.getStorageSync(GUIDE_KEY + (userId || "guest"));
+    } catch (_) {
+      return true;
+    }
+  },
+
+  _setHomeSheet(sheet, people = []) {
+    this.setData({ homeSheet: sheet, homePeople: people });
+    this.getTabBar?.()?.setModalMaskVisible?.(!!sheet);
+    this._setTabBarHidden(!!sheet || !!this._coldStartTabEntrancePending);
+  },
+
+  openHomeGroups() {
+    this._setHomeSheet("groups");
+  },
+
+  closeHomeSheet() {
+    if (this.data.homeSheet) this._setHomeSheet("");
+  },
+
+  showHomePeople(e) {
+    const id = String(e.currentTarget.dataset.id);
+    const activity = this._activityList?.find(item => String(item._id) === id);
+    if (!activity) return;
+    this._setHomeSheet("people", (activity.participants || []).map(p => ({
+      id: p.id, name: p.name || "参与者", avatarUrl: p.avatarUrl
+    })));
+  },
+
+  chooseHomeGroup(e) {
+    const group = e.currentTarget.dataset.group;
+    if (!HOME_GROUPS.some(item => item.key === group)) return;
+    const changed = group !== this.data.homeGroup;
+    const primary = group === "joined" || group === "accepting";
+    const learned = changed && primary && ["joined", "accepting"].includes(this.data.homeGroup);
+    if (learned && this.data.homeGuide) {
+      try { wx.setStorageSync(GUIDE_KEY + (this.data.myUserId || "guest"), true); }
+      catch (_) { /* Storage may be unavailable. Keep the choice for this session. */ }
+    }
+    this._homePicked = true;
+    this.closeHomeSheet();
+    this.setData({
+      homeGroup: group,
+      homeGuide: learned ? false : this.data.homeGuide,
+      homeListMode: !primary,
+      homeAnchor: "home-start"
+    }, () => {
+      this.setData({ homeAnchor: "" });
+      this._scheduleColdStartCardEntrance();
+    });
+  },
+
+  toggleHomeView() {
+    this.setData({ homeListMode: !this.data.homeListMode }, () => this._scheduleColdStartCardEntrance());
   },
 
   onHomeChwaziTap() {
@@ -316,6 +387,16 @@ Page({
         const key = this._cardMediaKey(item, group);
         const cover = group === "joined" ? item.largeCardBgImageUrl : item.smallCardBgImageUrl;
         const view = Object.assign({}, item);
+        const palette = coverColors[item.activityCoverId] || ["#674052", "#402B46", "#302035", "#1F1B2B"];
+        view.homeWash = `linear-gradient(180deg, ${palette[1]} 0%, ${palette[0]} 34%, ${palette[2]} 72%, ${palette[3]} 100%)`;
+        const parts = String(item.startTime || "").split(" ");
+        view.homeMonth = Number(parts[0].slice(5, 7)) || "";
+        view.homeDay = parts[0].slice(8, 10);
+        const end = String(item.endTime || "").split(" ")[1];
+        view.homeTime = [item.startWeekdayLabel, parts[1], end && "– " + end].filter(Boolean).join(" ");
+        view.homeFaces = (item.participants || []).slice(0, 4).map((p, index) => ({
+          id: p.id ?? index, src: p.avatarUrl || "/images/default-avatar.svg"
+        }));
         delete view.participants;
         delete view.activityCover;
         view.participantCount = item.participants ? item.participants.length : (item.participantCount || 0);
@@ -350,7 +431,7 @@ Page({
         if (this._pageVisible === false) return;
         this._coldStartTabEntrancePending = false;
         if (app && app.globalData) app.globalData.homeTabEntrancePending = false;
-        if (!app.globalData.pendingOpenCreateActivity) {
+        if (!app.globalData.pendingOpenCreateActivity && !this.data.homeSheet) {
           this._setTabBarHidden(false, { animate: true });
         }
       }, waitMs);
@@ -413,7 +494,8 @@ Page({
   _observeHomeCardVisibility() {
     if (typeof this.createIntersectionObserver !== "function") return;
     const groups = this.data.groupedActivities || {};
-    const signature = JSON.stringify(Object.keys(groups).map(group => [group, groups[group].map(item => String(item._id))]));
+    const signature = JSON.stringify([this.data.homeGroup, this.data.homeListMode,
+      Object.keys(groups).map(group => [group, groups[group].map(item => String(item._id))])]);
     if (this._homeVisibilitySignature === signature) return;
     this._homeVisibilitySignature = signature;
     if (this._homeVisibilityObserver) this._homeVisibilityObserver.disconnect();
@@ -919,7 +1001,9 @@ Page({
     const stream = this.buildEndedStreamState(fullGroups, visibleCount);
     this._allEndedActivities = stream.allEndedActivities;
     const presentation = this._prepareColdStartCardPresentation(stream.groupedActivities);
-    const next = { endedHasMore: stream.endedHasMore,
+    const homeGroup = this._homePicked ? this.data.homeGroup :
+      (fullGroups.joined.length || !fullGroups.accepting.length ? "joined" : "accepting");
+    const next = { homeGroup, endedHasMore: stream.endedHasMore,
       focusedCardIndex: this._resolveFocusedCardIndex(stream.groupedActivities), homeListLoading: false,
       groupSectionVisibility: presentation.groupSectionVisibility };
     const patch = {};
@@ -1137,6 +1221,8 @@ Page({
         endedHasMore: endedStream.endedHasMore,
         focusedCardIndex,
         groupSectionVisibility: this._buildGroupSectionVisibility(groupedActivities),
+        homeGroup: createdGroup || this.data.homeGroup,
+        homeListMode: false,
         createdCardEntranceId: createdActivity._id,
         createdCardEntranceState: "pending"
       }, () => {

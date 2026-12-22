@@ -17,11 +17,9 @@
 </template>
 <!-- 页面容器 -->
 <view class="page-wrap">
-  <!-- 原型装饰层：脱离滚动文档流，固定沉在首页内容下方。 -->
-  <image class="page-watermark dragon-watermark dragon-watermark--absolute" src="../../images/activity-home-logo.png" mode="aspectFit" />
-
+  <view class="home-wash" style="background: {{groupedActivities[homeGroup][focusedCardIndex[homeGroup]].homeWash || 'linear-gradient(180deg, #563243, #191625)'}}"></view>
   <scroll-view
-    class="main-scroll"
+    class="main-scroll" scroll-into-view="{{homeAnchor}}"
     type="list"
     scroll-y="{{true}}"
     show-scrollbar="false"
@@ -29,7 +27,7 @@
     refresher-enabled="{{true}}"
     refresher-threshold="{{80}}"
     refresher-default-style="none"
-    refresher-background="#ffffff"
+    refresher-background="#241D32"
     refresher-triggered="{{mainRefresherTriggered}}"
     bindrefresherpulling="onMainRefresherPulling"
     bindrefresherrestore="onMainRefresherRestore"
@@ -39,7 +37,7 @@
       <text class="main-refresher-hint">{{mainRefresherHint}}</text>
     </view>
     <!-- 自定义透明顶部栏（随页面滚动） -->
-    <view class="custom-navbar" style="padding-top: {{statusBarHeight}}px">
+    <view id="home-start" class="custom-navbar" style="padding-top: {{statusBarHeight}}px">
       <view class="navbar-inner">
         <text class="navbar-title">龙城预约系统</text>
       </view>
@@ -52,30 +50,58 @@
         <view class="group-header"><template is="home-skeleton-shape" data="{{shape: 'skeleton-heading', running: skeletonShimmerRunning}}" /></view>
       </view>
 
-      <!-- ── 我参与的 ── -->
-      <view wx:if="{{groupSectionVisibility.joined}}" class="group-section joined-group-section">
-        <view class="group-header">
-          <text class="group-title">我参与的</text>
+      <!-- ── 我参与的与可报名共用主卡 ── -->
+      <block wx:if="{{!homeListLoading}}">
+        <view class="invite-heading">
+          <view class="group-choice" role="button" aria-label="切换活动分类" bindtap="openHomeGroups">
+            <text class="choice-label">{{homeTitles[homeGroup]}}</text>
+            <view class="choice-chevron"></view>
+            <text wx:if="{{homeGuide && (homeGroup === 'joined' || homeGroup === 'accepting')}}" class="choice-guide">← 点这里切换到「{{homeGroup === 'joined' ? '可报名' : '我参与的'}}」</text>
+          </view>
+          <view class="mode-button" role="button" aria-label="{{homeListMode ? '切换到卡片' : '切换到列表'}}" bindtap="toggleHomeView">
+            <view wx:if="{{homeListMode}}" class="mode-card"></view>
+            <block wx:else><view class="mode-line"></view><view class="mode-line"></view><view class="mode-line"></view></block>
+          </view>
         </view>
+        <view wx:if="{{!groupSectionVisibility[homeGroup]}}" class="empty-group">
+          <text>{{homeGroup === 'joined' ? '还没有参与的活动' : '这个分类暂时没有活动'}}</text>
+          <text class="empty-action" bindtap="openHomeGroups">切换活动分类 ›</text>
+        </view>
+        <block wx:elif="{{homeListMode}}">
+          <view wx:for="{{groupedActivities[homeGroup]}}" wx:key="_id" class="home-card-slot invite-row" data-group="{{homeGroup}}" data-activity-id="{{item._id}}" bindtap="showDetail" data-id="{{item._id}}">
+            <image wx:if="{{item._homeCoverSrc}}" src="{{item._homeCoverSrc}}" mode="aspectFill" class="row-photo"
+              data-group="{{homeGroup}}" data-activity-id="{{item._id}}" data-media-src="{{item._homeCoverSrc}}"
+              data-url="{{homeGroup === 'joined' ? item.largeCardBgImageUrl : item.smallCardBgImageUrl}}" bindload="onCardBgLoaded" binderror="onCardBgError" />
+            <text wx:elif="{{item._homeMediaError}}" class="row-retry" catchtap="onRetryHomeCard" data-group="{{homeGroup}}" data-activity-id="{{item._id}}">重试</text>
+            <view class="row-copy">
+              <text class="row-title" max-lines="1" overflow="ellipsis">{{item.name}}</text>
+              <text class="row-meta">{{item.cardDateTimeLabel || item.startTime}}</text>
+              <text class="row-meta" max-lines="1" overflow="ellipsis">{{item.locationName || '地点待定'}}</text>
+            </view>
+            <text class="row-link">›</text>
+          </view>
+        </block>
+        <block wx:else>
         <swiper
-          id="qaJoinedCardSwiper"
+          id="qaInvitationSwiper"
           class="cards-swiper large-cards-swiper"
-          current="{{focusedCardIndex.joined}}"
+          current="{{focusedCardIndex[homeGroup]}}"
           duration="180"
           easing-function="easeOutCubic"
-          previous-margin="38.46rpx"
-          next-margin="219.23rpx"
+          previous-margin="57.69rpx"
+          next-margin="57.69rpx"
           cache-extent="1"
-          data-group="joined"
+          circular="{{groupedActivities[homeGroup].length > 2}}"
+          data-group="{{homeGroup}}"
           bindchange="onGroupSwiperChange"
         >
           <swiper-item
-            wx:for="{{groupedActivities.joined}}"
+            wx:for="{{groupedActivities[homeGroup]}}"
             wx:key="_id"
             class="large-card-slide"
           >
-            <view class="home-card-slot home-card-slot--large" data-group="joined" data-activity-id="{{item._id}}">
-              <template is="home-card-skeleton" data="{{size: 'large', revealed: item._homeMediaReady && item._homeSlotEntered && (item._id != createdCardEntranceId || createdCardEntranceState === 'entered'), running: skeletonShimmerRunning && !item._homeMediaError && !(item._homeMediaReady && item._homeSlotEntered && (item._id != createdCardEntranceId || createdCardEntranceState === 'entered')), failed: item._homeMediaError, group: 'joined', activityId: item._id}}" />
+            <view class="home-card-slot home-card-slot--large" data-group="{{homeGroup}}" data-activity-id="{{item._id}}">
+              <template is="home-card-skeleton" data="{{size: 'large', revealed: item._homeMediaReady && item._homeSlotEntered && (item._id != createdCardEntranceId || createdCardEntranceState === 'entered'), running: skeletonShimmerRunning && !item._homeMediaError && !(item._homeMediaReady && item._homeSlotEntered && (item._id != createdCardEntranceId || createdCardEntranceState === 'entered')), failed: item._homeMediaError, group: homeGroup, activityId: item._id}}" />
             <view
               class="large-card-wrap home-card-entrance home-card-entrance--{{!(item._homeMediaReady && item._homeSlotEntered) ? 'pending' : (item._id == createdCardEntranceId ? createdCardEntranceState : 'entered')}}"
             >
@@ -83,7 +109,7 @@
                 class="large-card-transition"
                 closed-color="transparent"
                 closed-elevation="0"
-                closed-border-radius="16"
+                closed-border-radius="32"
                 open-elevation="0"
                 open-border-radius="0"
                 transition-type="fadeThrough"
@@ -102,13 +128,23 @@
                   lazy-load="{{false}}"
                   bindload="onCardBgLoaded"
                   binderror="onCardBgError"
-                  data-group="joined"
+                  data-group="{{homeGroup}}"
                   data-card-size="large"
                   data-activity-id="{{item._id}}"
                   data-activity-name="{{item.name}}"
-                  data-url="{{item.largeCardBgImageUrl}}"
+                  data-url="{{homeGroup === 'joined' ? item.largeCardBgImageUrl : item.smallCardBgImageUrl}}"
                 />
-                <!-- 卡片内部底部毛玻璃：模糊层与信息层共用同一个边界，避免顶部出现接缝 -->
+                <view class="poster-shade"></view>
+                <view class="poster-date"><text class="poster-month">{{item.homeMonth}} 月</text><text class="poster-day">{{item.homeDay}}</text></view>
+                <text class="poster-badge">{{homeGroup === 'joined' ? '✓ 已报名' : homeGroup === 'accepting' && item.maxParticipants != null ? '剩 ' + (item.maxParticipants - item.participantCount) + ' 席' : homeTitles[homeGroup]}}</text>
+                <view class="poster-copy">
+                  <text class="poster-title" max-lines="2" overflow="ellipsis">{{item.name}}</text>
+                  <text class="poster-time">{{item.homeTime || item.startTime}}</text>
+                  <view class="poster-location">
+                    <image class="glass-meta-icon-img" src="/images/icon-home-card-location.svg" mode="aspectFit" />
+                    <text class="poster-place" max-lines="1" overflow="ellipsis">{{item.locationName || '地点待定'}}</text>
+                  </view>
+                </view>
                 <view class="glass-bottom {{item._homeNativeGlass ? 'glass-bottom--native' : ''}}">
                   <view wx:if="{{!item._homeNativeGlass}}" class="glass-static-blur-layer">
                     <view wx:if="{{item._homeGlassSrc}}" class="glass-static-blur-stage">
@@ -118,7 +154,7 @@
                         src="{{item._homeGlassSrc}}"
                         data-media-src="{{item._homeGlassSrc}}"
                         mode="aspectFill"
-                        data-group="joined"
+                        data-group="{{homeGroup}}"
                         bindload="onCardGlassLoaded"
                         binderror="onCardGlassError"
                         data-activity-id="{{item._id}}"
@@ -128,23 +164,11 @@
                   </view>
                   <view class="glass-tint-layer"></view>
                   <view class="glass-content">
-                    <text class="glass-name">{{item.name}}</text>
-                    <view class="glass-time-row">
-                      <image class="glass-meta-icon-img" src="/images/icon-home-card-time.svg" mode="aspectFit" />
-                      <text class="glass-time-text">{{item.cardDateTimeLabel || item.startTime}}</text>
+                    <view class="poster-roster" catchtap="showHomePeople" data-id="{{item._id}}" role="button" aria-label="查看参与人员">
+                      <image wx:for="{{item.homeFaces}}" wx:for-item="face" wx:key="id" src="{{face.src}}" class="poster-face" mode="aspectFill" />
+                      <text class="poster-count">{{item.participantCount}}{{item.maxParticipants != null ? ' / ' + item.maxParticipants : ''}} 人已报名</text>
                     </view>
-                    <view class="glass-meta-row">
-                      <view wx:if="{{item.locationName}}" class="glass-meta-item">
-                        <image class="glass-meta-icon-img" src="/images/icon-home-card-location.svg" mode="aspectFit" />
-                        <text class="glass-meta-text">{{item.locationName}}</text>
-                      </view>
-                      <view class="glass-meta-item glass-meta-item--people">
-                        <image class="glass-meta-icon-img" src="/images/icon-home-card-people.svg" mode="aspectFit" />
-                        <text class="glass-meta-text" wx:if="{{item.maxParticipants != null}}">{{item.participantCount}}/{{item.maxParticipants}} 人</text>
-                        <text class="glass-meta-text" wx:elif="{{item.participantCount > 0}}">{{item.participantCount}} 人</text>
-                        <text class="glass-meta-text" wx:else>0 人</text>
-                      </view>
-                    </view>
+                    <text class="poster-go">›</text>
                   </view>
                 </view>
                 </view>
@@ -153,123 +177,44 @@
             </view>
           </swiper-item>
         </swiper>
-      </view>
-
-      <!-- ── 接受报名 ── -->
-      <view wx:if="{{groupSectionVisibility.accepting}}" class="group-section">
-        <view class="group-header">
-          <text class="group-title">接受报名</text>
+        <view class="poster-dots" wx:if="{{groupedActivities[homeGroup].length > 1}}">
+          <block wx:if="{{groupedActivities[homeGroup].length <= 8}}">
+            <view wx:for="{{groupedActivities[homeGroup]}}" wx:key="_id" class="poster-dot {{index === focusedCardIndex[homeGroup] ? 'poster-dot--active' : ''}}"></view>
+          </block>
+          <text wx:else class="row-meta">{{focusedCardIndex[homeGroup] + 1}} / {{groupedActivities[homeGroup].length}}</text>
         </view>
-        <swiper
-          id="qaAcceptingCardSwiper"
-          class="cards-swiper small-cards-swiper"
-          current="{{focusedCardIndex.accepting}}"
-          duration="180"
-          easing-function="easeOutCubic"
-          previous-margin="26.92rpx"
-          next-margin="392.31rpx"
-          cache-extent="1"
-          data-group="accepting"
-          bindchange="onGroupSwiperChange"
-        >
-          <swiper-item wx:for="{{groupedActivities.accepting}}" wx:key="_id" class="small-card-slide">
-            <view class="home-card-slot home-card-slot--small" data-group="accepting" data-activity-id="{{item._id}}">
-              <template is="home-card-skeleton" data="{{size: 'small', revealed: item._homeMediaReady && item._homeSlotEntered && (item._id != createdCardEntranceId || createdCardEntranceState === 'entered'), running: skeletonShimmerRunning && !item._homeMediaError && !(item._homeMediaReady && item._homeSlotEntered && (item._id != createdCardEntranceId || createdCardEntranceState === 'entered')), failed: item._homeMediaError, group: 'accepting', activityId: item._id}}" />
-            <view
-              class="small-card-layout home-card-entrance home-card-entrance--{{!(item._homeMediaReady && item._homeSlotEntered) ? 'pending' : (item._id == createdCardEntranceId ? createdCardEntranceState : 'entered')}}"
-            >
-              <view class="small-card-shadow" aria-hidden="true"></view>
-              <open-container
-              class="small-card-wrap"
-              closed-color="transparent"
-              closed-elevation="0"
-              closed-border-radius="24"
-              open-elevation="0"
-              open-border-radius="0"
-              transition-type="fadeThrough"
-              transition-duration="320"
-              bind:tap="showDetail"
-              data-id="{{item._id}}"
-            >
-              <view class="small-card-content">
-                <view class="small-card">
-                <image
-                  wx:if="{{item._homeCoverSrc}}"
-                  class="card-image-bg"
-                  src="{{item._homeCoverSrc}}"
-                  data-media-src="{{item._homeCoverSrc}}"
-                  mode="aspectFill"
-                  lazy-load="{{false}}"
-                  bindload="onCardBgLoaded"
-                  binderror="onCardBgError"
-                  data-group="accepting"
-                  data-card-size="small"
-                  data-activity-id="{{item._id}}"
-                  data-activity-name="{{item.name}}"
-                  data-url="{{item.smallCardBgImageUrl}}"
-                />
-                </view>
-              </view>
-              </open-container>
-                <view class="small-card-info">
-                  <text class="small-card-name">{{item.name}}</text>
-                  <text class="small-card-time">{{item.smallCardTimeLabel || item.startTime}}</text>
-                </view>
-            </view>
-            </view>
-          </swiper-item>
-        </swiper>
-      </view>
-
+        </block>
+        <text wx:if="{{homeGroup === 'ended' && endedHasMore}}" class="empty-action" bindtap="onEndedHorizontalLoadMore">加载更多</text>
+        <view wx:if="{{homeGroup === 'joined' && groupSectionVisibility.accepting}}" class="group-section">
+          <view class="group-header" bindtap="chooseHomeGroup" data-group="accepting">
+            <text class="group-title">可报名</text><text class="row-meta">全部 ›</text>
+          </view>
+          <view class="invite-row" bindtap="showDetail" data-id="{{groupedActivities.accepting[0]._id}}">
+            <image class="preview-photo" src="{{groupedActivities.accepting[0]._homeCoverSrc}}" mode="aspectFill" wx:if="{{groupedActivities.accepting[0]._homeCoverSrc}}" />
+            <view class="row-copy"><text class="row-title" max-lines="1" overflow="ellipsis">{{groupedActivities.accepting[0].name}}</text><text class="row-meta">{{groupedActivities.accepting[0].cardDateTimeLabel}}</text></view>
+            <text class="row-link">›</text>
+          </view>
+        </view>
+      </block>
       <!-- ── 小工具 ── -->
       <view class="group-section home-tools-section">
-        <view class="group-header">
-          <text class="group-title">小工具</text>
+        <view class="group-header"><text class="group-title">小工具</text></view>
+        <view class="tool-pair">
+          <view class="home-tool-card" role="button" aria-label="桌游库" bindtap="onHomeBoardGameTap">
+            <view><text class="home-tool-title">桌游库</text><text class="home-tool-description">记录战绩</text></view>
+            <image class="home-tool-art" src="../../images/home-tool-boardgames.png" mode="aspectFill" />
+          </view>
+          <view class="home-tool-card tool-purple" role="button" aria-label="Chwazi" bindtap="onHomeChwaziTap">
+            <view><text class="home-tool-title">Chwazi</text><text class="home-tool-description">随机选人</text></view>
+            <image class="home-tool-art" src="../../images/home-tool-chwazi.png" mode="aspectFill" />
+          </view>
         </view>
-        <swiper
-          id="qaHomeToolsSwiper"
-          class="cards-swiper home-tools-swiper"
-          current="{{homeToolIndex}}"
-          duration="180"
-          easing-function="easeOutCubic"
-          previous-margin="38.46rpx"
-          next-margin="150rpx"
-          cache-extent="1"
-          bindchange="onHomeToolsSwiperChange"
-        >
-          <swiper-item class="home-tool-slide">
-            <view class="home-tool-card home-tool-card--boardgames" role="button" aria-label="桌游库" bindtap="onHomeBoardGameTap">
-              <view class="home-tool-glow"></view>
-              <view class="home-tool-copy">
-                <text class="home-tool-title">桌游库</text>
-                <view class="home-tool-description-lines">
-                  <text class="home-tool-description">管理个人藏品目录</text>
-                  <text class="home-tool-description">记录桌游战绩</text>
-                </view>
-              </view>
-              <image class="home-tool-art home-tool-art--boardgames" src="../../images/home-tool-boardgames.png" mode="aspectFill" />
-            </view>
-          </swiper-item>
-          <swiper-item class="home-tool-slide">
-            <view class="home-tool-card home-tool-card--chwazi" role="button" aria-label="Chwazi" bindtap="onHomeChwaziTap">
-              <view class="home-tool-glow"></view>
-              <view class="home-tool-copy">
-                <text class="home-tool-title">Chwazi</text>
-                <view class="home-tool-description-lines">
-                  <text class="home-tool-description">多人同时触摸屏幕</text>
-                  <text class="home-tool-description">快速选择一人</text>
-                </view>
-              </view>
-              <image class="home-tool-art home-tool-art--chwazi" src="../../images/home-tool-chwazi.png" mode="aspectFill" />
-            </view>
-          </swiper-item>
-        </swiper>
       </view>
 
       <!-- ── 未开始 ── -->
-      <view wx:if="{{groupSectionVisibility.notStarted}}" class="group-section">
-        <view class="group-header">
-          <text class="group-title">未开始</text>
+      <view wx:if="{{homeGroup !== 'notStarted' && groupSectionVisibility.notStarted}}" class="group-section">
+        <view class="group-header" bindtap="chooseHomeGroup" data-group="notStarted">
+          <text class="group-title">未开始</text><text class="row-meta">全部 ›</text>
         </view>
         <swiper
           id="qaNotStartedCardSwiper"
@@ -333,9 +278,9 @@
       </view>
 
       <!-- ── 已结束 ── -->
-      <view wx:if="{{groupSectionVisibility.ended}}" class="group-section ended-section">
-        <view class="group-header">
-          <text class="group-title">已结束</text>
+      <view wx:if="{{homeGroup !== 'ended' && groupSectionVisibility.ended}}" class="group-section ended-section">
+        <view class="group-header" bindtap="chooseHomeGroup" data-group="ended">
+          <text class="group-title">已结束</text><text class="row-meta">全部 ›</text>
         </view>
         <swiper
           id="qaEndedCardSwiper"
@@ -410,7 +355,27 @@
     </block>
   </scroll-view>
 
-  <!-- 底部 Tab 由 custom-tab-bar 组件统一渲染，此处无需内联 -->
+  <view wx:if="{{homeSheet}}" class="home-mask">
+    <view class="home-backdrop" catchtap="closeHomeSheet" catchtouchmove="stopPropagation"></view>
+    <view class="home-sheet" catchtap="stopPropagation" style="padding-bottom:{{bottomSafeAreaRpx}}rpx">
+      <view class="sheet-handle" catchtap="closeHomeSheet"><view class="sheet-line"></view></view>
+      <text class="sheet-heading">{{homeSheet === 'groups' ? '活动分类' : '参与人员 · ' + homePeople.length + ' 人'}}</text>
+      <block wx:if="{{homeSheet === 'groups'}}">
+        <view wx:for="{{homeGroups}}" wx:key="key" class="sheet-option" role="button" data-group="{{item.key}}" bindtap="chooseHomeGroup">
+          <text class="sheet-label">{{item.title}}</text>
+          <text class="sheet-total">{{groupedActivities[item.key].length}}{{item.key === 'ended' && endedHasMore ? '+' : ''}} 场</text>
+          <text class="sheet-check">{{homeGroup === item.key ? '✓' : ''}}</text>
+        </view>
+      </block>
+      <text wx:elif="{{!homePeople.length}}" class="sheet-total">暂无参与人员</text>
+      <scroll-view wx:else type="list" scroll-y style="height:{{homePeople.length > 6 ? 660 : homePeople.length * 110 + 16}}rpx">
+        <view wx:for="{{homePeople}}" wx:key="id" class="sheet-option">
+          <image class="sheet-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <text class="sheet-label" max-lines="1" overflow="ellipsis">{{item.name || '参与者'}}</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
 
 </view>
 

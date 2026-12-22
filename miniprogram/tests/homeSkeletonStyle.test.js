@@ -7,9 +7,9 @@ const root = path.join(__dirname, '../pages/activity_list');
 const css = readWxss(path.join(root, 'activity_list.wxss'));
 const wxml = fs.readFileSync(path.join(root, 'activity_list.wxml'), 'utf8');
 function rule(name) { return css.match(new RegExp('\\.' + name + ' \\{([^}]+)\\}'))[1]; }
-test('home skeleton matches Pencil bxNIN geometry at 390px design width', () => {
+test('home skeleton matches Pencil A geometry at 390px design width', () => {
   const expected = {
-    'skeleton-large': [469.23, 626.92, 46.15],
+    'skeleton-large': [607.69, 861.54, 61.54],
     'skeleton-small': [307.69, 307.69, 46.15],
     'skeleton-heading': [153.85, 38.46, 19.23],
     'skeleton-name': [246.15, 23.08, 11.54],
@@ -34,11 +34,11 @@ test('cold loading never guesses activity rows which would disappear after the l
   assert.equal((initial.match(/is="home-skeleton-shape"/g) || []).length, 1);
   assert.doesNotMatch(initial, /home-card-skeleton|wx:for|swiper/);
   assert.doesNotMatch(css, /skeleton-initial-/);
-  assert.equal((wxml.match(/is="home-card-skeleton"/g) || []).length, 4);
+  assert.equal((wxml.match(/is="home-card-skeleton"/g) || []).length, 3);
 });
-test('all four rows reveal through the skeleton only after both media and entrance are ready', () => {
-  assert.equal((wxml.match(/revealed: item\._homeMediaReady && item\._homeSlotEntered/g) || []).length, 4);
-  assert.equal((wxml.match(/!\(item\._homeMediaReady && item\._homeSlotEntered\) \? 'pending'/g) || []).length, 4);
+test('shared invitation and two secondary rows reveal through the skeleton only after both media and entrance are ready', () => {
+  assert.equal((wxml.match(/revealed: item\._homeMediaReady && item\._homeSlotEntered/g) || []).length, 3);
+  assert.equal((wxml.match(/!\(item\._homeMediaReady && item\._homeSlotEntered\) \? 'pending'/g) || []).length, 3);
   assert.doesNotMatch(wxml, /wx:if="\{\{!item\._homeMediaReady\}\}"|home-slot--/);
   assert.doesNotMatch(rule('home-card-slot'), /opacity|transform|transition/);
   assert.match(rule('card-skeleton'), /transition: opacity 440ms ease-out/);
@@ -47,7 +47,7 @@ test('all four rows reveal through the skeleton only after both media and entran
   assert.doesNotMatch(rule('card-skeleton'), /transform/);
   assert.match(rule('card-skeleton--revealed'), /opacity: 0; pointer-events: none/);
   assert.match(rule('home-card-entrance--pending'), /pointer-events: none/);
-  assert.equal((wxml.match(/running: skeletonShimmerRunning && !item\._homeMediaError && !\(item\._homeMediaReady && item\._homeSlotEntered &&/g) || []).length, 4);
+  assert.equal((wxml.match(/running: skeletonShimmerRunning && !item\._homeMediaError && !\(item\._homeMediaReady && item\._homeSlotEntered &&/g) || []).length, 3);
 });
 
 test('card surfaces use the skeleton color and do not fade through the page background', () => {
@@ -62,7 +62,7 @@ test('card surfaces use the skeleton color and do not fade through the page back
 
 test('skeleton stays visible until the newly created card can actually enter', () => {
   const expressions = [...wxml.matchAll(/revealed: (.*?), running:/g)].map(match => match[1]);
-  assert.equal(expressions.length, 4);
+  assert.equal(expressions.length, 3);
   for (const expression of expressions) {
     const revealed = new Function('item', 'createdCardEntranceId', 'createdCardEntranceState', `return ${expression};`);
     const card = { _id: 'new', _homeMediaReady: true, _homeSlotEntered: true };

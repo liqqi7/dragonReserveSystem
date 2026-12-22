@@ -879,13 +879,15 @@ test('same response reprocesses at a time boundary and after account change', as
   assert.equal(processed,3);
 });
 
-test('non-rendered participant avatars do not update home cards', () => {
+test('only the changed card receives its new avatar strip', () => {
   const h = commitHarness();
   const next = structuredClone(h.list);
   next[1].participants[0].avatarUrl = 'new-avatar';
   next[1].participants.reverse();
   h.page._commitHomeList(next);
-  assert.equal(h.patches.length, 0);
+  assert.equal(h.patches.length, 1);
+  assert.deepEqual(Object.keys(h.patches[0]), ['groupedActivities.joined[1]']);
+  assert.equal(h.page.data.groupedActivities.joined[1].homeFaces[1].src, 'new-avatar');
   assert.equal(h.page._activityList[1].participants[1].avatarUrl, 'new-avatar');
 });
 
@@ -1144,4 +1146,16 @@ test("cancelled activities are excluded from ended and all homepage groups", () 
   assert.equal(groups.joined.some(a => a.status === "已取消"), false);
   assert.equal(groups.accepting.some(a => a.status === "已取消"), false);
   assert.equal(groups.notStarted.some(a => a.status === "已取消"), false);
+});
+
+test('home defaults to joined, falls back to accepting and respects manual selection on refresh', () => {
+  const { page, list } = commitHarness();
+  assert.equal(page.data.homeGroup, 'joined');
+  const open = list.map(card => ({ ...card, hasSignedUp: false }));
+  page._commitHomeList(open);
+  assert.equal(page.data.homeGroup, 'accepting');
+  page.chooseHomeGroup({ currentTarget: { dataset: { group: 'joined' } } });
+  page._commitHomeList(open);
+  assert.equal(page.data.homeGroup, 'joined');
+  assert.equal(page.data.groupSectionVisibility.joined, false);
 });

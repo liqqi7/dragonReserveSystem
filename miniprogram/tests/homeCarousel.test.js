@@ -18,16 +18,16 @@ const groups = ["joined", "accepting", "notStarted", "ended"];
 test("activity cards use Skyline open-container for native card-to-page transitions", () => {
   const smallCardContainers = wxml.match(/<open-container\b[^>]*class="small-card-wrap"[^>]*>/g) || [];
 
-  assert.equal((wxml.match(/<open-container\b/g) || []).length, 4);
-  assert.equal((wxml.match(/<\/open-container>/g) || []).length, 4);
-  assert.equal((wxml.match(/bind:tap="showDetail"/g) || []).length, 4);
-  assert.equal((wxml.match(/transition-type="fadeThrough"/g) || []).length, 4);
-  assert.equal((wxml.match(/transition-duration="320"/g) || []).length, 4);
-  assert.equal((wxml.match(/closed-color="transparent"/g) || []).length, 4);
-  assert.equal(smallCardContainers.length, 3);
+  assert.equal((wxml.match(/<open-container\b/g) || []).length, 3);
+  assert.equal((wxml.match(/<\/open-container>/g) || []).length, 3);
+  assert.equal((wxml.match(/bind:tap="showDetail"/g) || []).length, 3);
+  assert.equal((wxml.match(/transition-type="fadeThrough"/g) || []).length, 3);
+  assert.equal((wxml.match(/transition-duration="320"/g) || []).length, 3);
+  assert.equal((wxml.match(/closed-color="transparent"/g) || []).length, 3);
+  assert.equal(smallCardContainers.length, 2);
   assert.ok(smallCardContainers.every((container) => container.includes('closed-color="transparent"')));
   assert.ok(smallCardContainers.every((container) => container.includes('closed-border-radius="24"')));
-  assert.equal((wxml.match(/class="small-card-layout home-card-entrance home-card-entrance--\{\{!\(item\._homeMediaReady && item\._homeSlotEntered\) \? 'pending' : \(item\._id == createdCardEntranceId \? createdCardEntranceState : 'entered'\)\}\}"/g) || []).length, 3);
+  assert.equal((wxml.match(/class="small-card-layout home-card-entrance home-card-entrance--\{\{!\(item\._homeMediaReady && item\._homeSlotEntered\) \? 'pending' : \(item\._id == createdCardEntranceId \? createdCardEntranceState : 'entered'\)\}\}"/g) || []).length, 2);
   assert.match(wxml, /<view[\s\S]*?class="large-card-wrap home-card-entrance[^\"]*"[\s\S]*?<open-container[\s\S]*?class="large-card-transition"[\s\S]*?closed-color="transparent"/);
   assert.doesNotMatch(wxml, /class="card-datetime-label"/);
 
@@ -43,17 +43,17 @@ test("activity cards use Skyline open-container for native card-to-page transiti
 });
 
 test("home carousels use native Skyline swiper paging", () => {
-  assert.equal((wxml.match(/<swiper(?:\s|>)/g) || []).length, 5);
-  assert.equal((wxml.match(/bindchange="onGroupSwiperChange"/g) || []).length, 4);
-  const activitySwipers = [...wxml.matchAll(/<swiper\s+([^>]*bindchange="onGroupSwiperChange"[^>]*)>/g)];
-  assert.equal(activitySwipers.length, 4);
+  assert.equal((wxml.match(/<swiper(?:\s|>)/g) || []).length, 3);
+  assert.equal((wxml.match(/bindchange="onGroupSwiperChange"/g) || []).length, 3);
+  const activitySwipers = [...wxml.matchAll(/<swiper\s+([\s\S]*?bindchange="onGroupSwiperChange"[^>]*)>/g)];
+  assert.equal(activitySwipers.length, 3);
   for (const [, attributes] of activitySwipers) {
     assert.match(attributes, /cache-extent="1"/);
     assert.match(attributes, /duration="180"/);
     assert.match(attributes, /easing-function="easeOutCubic"/);
   }
-  assert.match(wxml, /id="qaJoinedCardSwiper"[\s\S]*class="cards-swiper large-cards-swiper"/);
-  assert.equal((wxml.match(/class="cards-swiper small-cards-swiper"/g) || []).length, 3);
+  assert.match(wxml, /id="qaInvitationSwiper"[\s\S]*class="cards-swiper large-cards-swiper"/);
+  assert.equal((wxml.match(/class="cards-swiper small-cards-swiper"/g) || []).length, 2);
   assert.doesNotMatch(wxml, /bindtouchstart="onGroupTouchStart"|style="transform:translate3d\(-\{\{groupOffset\./);
   assert.doesNotMatch(js, /onGroupTouchStart|onGroupTouchMove|onGroupTouchEnd|applyGroupSnap|groupOffset/);
   assert.match(js, /onGroupSwiperChange\(e\)/);
@@ -119,8 +119,8 @@ test("home uses independent skeletons and an image-independent Tab entrance", ()
   assert.match(js, /homeListLoading: true/);
   assert.doesNotMatch(js, /_coldStartGlassPendingIds|_pendingColdStartGroupedActivities/);
   assert.match(wxml, /wx:if="\{\{homeListLoading\}\}"/);
-  assert.equal((wxml.match(/class="home-card-slot home-card-slot--/g) || []).length, 4);
-  assert.equal((wxml.match(/revealed: item\._homeMediaReady && item\._homeSlotEntered/g) || []).length, 4);
+  assert.equal((wxml.match(/class="home-card-slot home-card-slot--/g) || []).length, 3);
+  assert.equal((wxml.match(/revealed: item\._homeMediaReady && item\._homeSlotEntered/g) || []).length, 3);
   assert.doesNotMatch(wxml, /cardEntranceStaggerMs|lazy-load="\{\{true\}\}"/);
   assert.match(wxss, /background: #EAECEF/);
   assert.match(wxss, /skeleton-shimmer--running[^}]*transition: transform 1400ms linear/s);
@@ -137,7 +137,7 @@ test("a newly created activity is inserted immediately and animates without repl
   assert.match(js, /_revealCreatedCard\(\)[\s\S]*?_createdCardDrawerDismissed\s*=\s*true[\s\S]*?_tryRevealCreatedCard\(\)/);
   assert.match(js, /_tryRevealCreatedCard\(\)[\s\S]*?!this\._createdCardDrawerDismissed[\s\S]*?!this\._createdCardGlassReady[\s\S]*?createdCardEntranceState:\s*"entered"/);
   assert.match(js, /CREATED_CARD_ENTRANCE_DURATION_MS\s*=\s*560/);
-  assert.equal((wxml.match(/!\(item\._homeMediaReady && item\._homeSlotEntered\) \? 'pending' : \(item\._id == createdCardEntranceId \? createdCardEntranceState : 'entered'\)/g) || []).length, 4);
+  assert.equal((wxml.match(/!\(item\._homeMediaReady && item\._homeSlotEntered\) \? 'pending' : \(item\._id == createdCardEntranceId \? createdCardEntranceState : 'entered'\)/g) || []).length, 3);
   assert.doesNotMatch(wxml, /transition-delay/);
 });
 
@@ -180,36 +180,36 @@ test("small card layout uses a dedicated shadow layer below its clipping content
   const wxss = fs.readFileSync(path.join(pageDir, "activity_list.wxss"), "utf8");
   const shadowLayerCount = (wxml.match(/class="small-card-shadow"/g) || []).length;
 
-  assert.equal(shadowLayerCount, 3);
-  assert.equal((wxml.match(/class="small-card-layout[^>]*>[\s\S]*?<view class="small-card-shadow"[^>]*><\/view>[\s\S]*?<open-container/g) || []).length, 3);
+  assert.equal(shadowLayerCount, 2);
+  assert.equal((wxml.match(/class="small-card-layout[^>]*>[\s\S]*?<view class="small-card-shadow"[^>]*><\/view>[\s\S]*?<open-container/g) || []).length, 2);
   assert.match(wxss, /\.small-card-layout\s*\{[^}]*position:\s*relative;[^}]*overflow:\s*visible;/s);
   assert.match(wxss, /\.small-card-shadow\s*\{[^}]*position:\s*absolute;[^}]*overflow:\s*visible;[^}]*box-shadow:/s);
   assert.match(wxss, /\.small-card\s*\{[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*none;/s);
-  assert.equal((wxml.match(/previous-margin="26\.92rpx"/g) || []).length, 3);
-  assert.equal((wxml.match(/next-margin="392\.31rpx"/g) || []).length, 3);
+  assert.equal((wxml.match(/previous-margin="26\.92rpx"/g) || []).length, 2);
+  assert.equal((wxml.match(/next-margin="392\.31rpx"/g) || []).length, 2);
   assert.match(wxss, /\.small-card-slide\s*\{[^}]*padding:\s*23\.08rpx 11\.54rpx 38\.46rpx;/s);
 });
 
 test("home sections match the prototype title and module spacing", () => {
   const wxss = fs.readFileSync(path.join(pageDir, "activity_list.wxss"), "utf8");
 
-  assert.match(wxml, /<view class="page-wrap">\s*<!--[\s\S]*?-->\s*<image class="page-watermark[\s\S]*?<scroll-view/);
+  assert.match(wxml, /class="home-wash"[^>]*homeWash/);
   assert.match(wxss, /\.page-wrap\s*\{[^}]*height:\s*100vh;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden;/s);
-  assert.match(wxss, /\.page-watermark\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/s);
-  assert.match(wxss, /\.navbar-title\s*\{[^}]*font-size:\s*46\.15rpx;[^}]*font-weight:\s*600;[^}]*line-height:\s*65\.38rpx;/s);
+  assert.match(wxss, /\.home-wash\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/s);
+  assert.match(wxss, /\.navbar-title\s*\{[^}]*font-size:\s*34\.62rpx;[^}]*font-weight:\s*600;[^}]*line-height:\s*65\.38rpx;/s);
   assert.match(wxss, /\.group-section\s*\{[^}]*margin-bottom:\s*0;/s);
   assert.match(wxss, /\.group-header\s*\{[^}]*height:\s*53\.85rpx;/s);
   assert.match(wxss, /\.group-title\s*\{[^}]*font-size:\s*38\.46rpx;[^}]*font-weight:\s*700;[^}]*line-height:\s*53\.85rpx;/s);
-  assert.match(wxml, /<view wx:if="\{\{groupSectionVisibility\.joined\}\}" class="group-section joined-group-section">/);
+  assert.match(wxml, /groupedActivities\[homeGroup\]/);
   assert.doesNotMatch(wxml, /group-create-btn|添加活动/);
   assert.doesNotMatch(wxss, /\.group-create-(?:btn|icon|text)\b/);
   assert.match(js, /hasCreateActivityPermission\(\)\s*\{[\s\S]*?role === "user" \|\| role === "admin"/);
   assert.match(js, /consumePendingCreateActivity\(\)\s*\{[\s\S]*?pendingOpenCreateActivity = false[\s\S]*?showCreateModal\(\)/);
   assert.match(js, /showCreateModal\(\)[\s\S]*?if \(!this\.hasCreateActivityPermission\(\)\) \{\s*this\._restoreTabBarAfterCreateNavigation\(\);\s*return;/);
   assert.match(js, /_setTabBarHidden\(!!\([\s\S]*?app\.globalData\.pendingOpenCreateActivity[\s\S]*?\)\);/);
-  assert.match(wxss, /\.large-cards-swiper\s*\{[^}]*height:\s*688\.46rpx;/s);
+  assert.match(wxss, /\.large-cards-swiper\s*\{[^}]*height:\s*884\.62rpx;/s);
   assert.match(wxss, /\.small-cards-swiper\s*\{[^}]*height:\s*450\.00rpx;/s);
-  assert.match(wxss, /\.large-card-slide\s*\{[^}]*padding:\s*23\.08rpx 23\.08rpx 38\.46rpx 0;/s);
+  assert.match(wxss, /\.large-card-slide\s*\{[^}]*padding:\s*11\.54rpx 13\.46rpx;/s);
   assert.match(wxss, /\.small-card-slide\s*\{[^}]*padding:\s*23\.08rpx 11\.54rpx 38\.46rpx;/s);
   assert.match(wxss, /\.small-card-wrap\s*\{[^}]*display:\s*block;[^}]*width:\s*307\.69rpx;[^}]*background-color:\s*transparent;[^}]*overflow:\s*visible;/s);
   assert.match(wxss, /\.small-card-content\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*gap:\s*15\.38rpx;[^}]*width:\s*307\.69rpx;[^}]*overflow:\s*visible;/s);
@@ -221,37 +221,29 @@ test("home sections match the prototype title and module spacing", () => {
 test("large card matches the prototype geometry and typography", () => {
   const wxss = fs.readFileSync(path.join(pageDir, "activity_list.wxss"), "utf8");
 
-  assert.match(wxss, /\.large-card\s*\{[^}]*width:\s*469\.23rpx;[^}]*height:\s*626\.92rpx;[^}]*border-radius:\s*46\.15rpx;/s);
-  assert.match(wxss, /\.large-card-wrap\s*\{[^}]*width:\s*469\.23rpx;/s);
+  assert.match(wxss, /\.large-card\s*\{[^}]*width:\s*607\.69rpx;[^}]*height:\s*861\.54rpx;[^}]*border-radius:\s*61\.54rpx;/s);
+  assert.match(wxss, /\.large-card-wrap\s*\{[^}]*width:\s*607\.69rpx;/s);
   assert.match(wxss, /\.large-card-wrap\s*\{[^}]*background-color:\s*transparent;/s);
-  assert.match(wxss, /\.large-card-transition\s*\{[^}]*width:\s*469\.23rpx;[^}]*height:\s*626\.92rpx;[^}]*overflow:\s*visible;[^}]*border-radius:\s*46\.15rpx;[^}]*background-color:\s*transparent;[^}]*box-shadow:\s*none;/s);
+  assert.match(wxss, /\.large-card-transition\s*\{[^}]*width:\s*607\.69rpx;[^}]*height:\s*861\.54rpx;[^}]*overflow:\s*visible;[^}]*border-radius:\s*61\.54rpx;[^}]*background-color:\s*transparent;[^}]*box-shadow:\s*none;/s);
   assert.match(wxss, /\.large-card\s*\{[^}]*box-shadow:\s*none;/s);
-  assert.match(wxss, /\.large-card-transition\s*\{[^}]*border-radius:\s*46\.15rpx;[^}]*box-shadow:\s*0 11\.54rpx 38\.46rpx rgba\(0, 0, 0, 0\.1\);/s);
+  assert.match(wxss, /\.large-card-transition\s*\{[^}]*border-radius:\s*61\.54rpx;[^}]*box-shadow:\s*0 11\.54rpx 38\.46rpx rgba\(0, 0, 0, 0\.1\);/s);
   assert.match(wxss, /\.small-card-shadow\s*\{[^}]*width:\s*307\.69rpx;[^}]*height:\s*307\.69rpx;[^}]*border-radius:\s*46\.15rpx;[^}]*overflow:\s*visible;[^}]*box-shadow:\s*none;/s);
   assert.match(wxss, /\.small-card-wrap\s*\{[^}]*border-radius:\s*46\.15rpx;[^}]*box-shadow:\s*0 11\.54rpx 38\.46rpx rgba\(0, 0, 0, 0\.1\);/s);
   assert.match(wxss, /\.small-card\s*\{[^}]*width:\s*307\.69rpx;[^}]*height:\s*307\.69rpx;[^}]*border-radius:\s*46\.15rpx;[^}]*overflow:\s*hidden;[^}]*box-shadow:\s*none;/s);
   assert.doesNotMatch(wxss, /\.card-datetime-label\b/);
-  assert.match(wxss, /\.glass-bottom\s*\{[^}]*padding:\s*23\.08rpx;/s);
-  assert.match(wxss, /\.glass-content\s*\{[^}]*gap:\s*15\.38rpx;/s);
-  assert.match(wxss, /\.glass-name\s*\{[^}]*font-size:\s*26\.92rpx;/s);
-  assert.match(wxss, /\.glass-time-row\s*\{[^}]*height:\s*25\.00rpx;/s);
-  assert.match(wxss, /\.glass-time-text\s*\{[^}]*line-height:\s*25\.00rpx;/s);
-  assert.match(wxss, /\.glass-meta-row\s*\{[^}]*height:\s*25\.00rpx;/s);
-  assert.match(wxss, /\.glass-meta-text\s*\{[^}]*line-height:\s*25\.00rpx;/s);
+  assert.match(wxss, /\.glass-bottom\s*\{[^}]*height: 136\.54rpx/);
+  assert.match(wxss, /\.poster-title\s*\{[^}]*font-size: 60rpx/);
+  assert.match(wxss, /\.poster-shade\s*\{[^}]*linear-gradient/);
 });
 
-test("large-card glass panel renders the time row instead of remark", () => {
-  assert.match(wxml, /<view class="glass-time-row">[\s\S]*?<image class="glass-meta-icon-img" src="\/images\/icon-home-card-time\.svg"[\s\S]*?<text class="glass-time-text">\{\{item\.cardDateTimeLabel \|\| item\.startTime\}\}<\/text>/);
+test("invitation shows date, time and location above its participant strip", () => {
+  assert.match(wxml, /poster-day.*item.homeDay/);
+  assert.match(wxml, /poster-time.*item.homeTime/);
+  assert.match(wxml, /poster-place.*item.locationName/);
+  assert.match(wxml, /icon-home-card-location\.svg/);
+  assert.match(wxml, /catchtap="showHomePeople"/);
+  assert.match(wxml, /item.homeFaces/);
   assert.doesNotMatch(wxml, /class="glass-remark"/);
-  const wxss = fs.readFileSync(path.join(pageDir, "activity_list.wxss"), "utf8");
-  assert.doesNotMatch(wxss, /\.glass-bottom \{[\s\S]*height: 188\.46rpx;/);
-  assert.match(wxss, /\.glass-time-row \{[\s\S]*height: 25\.00rpx;/);
-});
-
-test("large-card meta icons use the prototype Lucide assets", () => {
-  assert.match(wxml, /src="\/images\/icon-home-card-location\.svg"/);
-  assert.match(wxml, /src="\/images\/icon-home-card-people\.svg"/);
-  assert.match(wxml, /class="large-card"/);
 });
 
 test("home large and small cards both use the original cover image", () => {
@@ -265,7 +257,7 @@ test("home large and small cards both use the original cover image", () => {
 test("static covers retain pre-rendered glass while GIF covers use the native backdrop", () => {
   const wxss = fs.readFileSync(path.join(pageDir, "activity_list.wxss"), "utf8");
   const glassBottomRule = wxss.match(/\.glass-bottom\s*\{([^}]*)\}/);
-  const glassSection = wxss.slice(wxss.indexOf("/* ── 大卡片毛玻璃底部 ── */"), wxss.indexOf("/* ── 自定义底部 Tab ── */"));
+  const glassSection = wxss.slice(wxss.indexOf("/* ── 大卡片毛玻璃底部 ── */"), wxss.indexOf(".home-card-slot {"));
 
   assert.ok(glassBottomRule, "glass-bottom rule should exist");
   assert.doesNotMatch(js, /buildCardGlassImageUrl|\/activities\/type-styles\//);
@@ -279,8 +271,8 @@ test("static covers retain pre-rendered glass while GIF covers use the native ba
   assert.match(glassSection, /\.glass-static-blur-layer\s*\{[\s\S]*top: 0;[\s\S]*bottom: 0;[\s\S]*overflow: hidden;[\s\S]*border-bottom-left-radius: inherit;/);
   assert.match(glassSection, /\.glass-static-blur-layer\s*\{[\s\S]*background: rgba\(31, 41, 55, 0\.58\);/);
   assert.doesNotMatch(glassSection, /-webkit-mask-image|isolation:\s*isolate/);
-  assert.match(glassSection, /\.glass-static-blur-stage\s*\{[\s\S]*left: 0;[\s\S]*bottom: 0;[\s\S]*width: 469\.23rpx;[\s\S]*height: 626\.92rpx;/);
-  assert.match(glassSection, /background: linear-gradient\(180deg, rgba\(0,0,0,0\.10\) 0%, rgba\(0,0,0,0\.30\) 100%\)/);
+  assert.match(glassSection, /\.glass-static-blur-stage\s*\{[\s\S]*left: 0;[\s\S]*bottom: 0;[\s\S]*width: 607\.69rpx;[\s\S]*height: 861\.54rpx;/);
+  assert.match(glassSection, /background: linear-gradient\(180deg, rgba\(39,29,52,0\.94\) 0%, rgba\(31,23,43,0\.79\) 100%\)/);
   assert.doesNotMatch(glassSection, /large-card--boardgame/);
   assert.match(glassSection, /\.glass-bottom--native\s*\{\s*backdrop-filter:\s*blur\(12\.5rpx\);\s*\}/);
   assert.doesNotMatch(glassBottomRule[1], /backdrop-filter/);

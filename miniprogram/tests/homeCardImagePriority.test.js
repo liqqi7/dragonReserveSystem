@@ -74,7 +74,7 @@ test('cover templates cannot bypass the queue with remote fallback URLs', () => 
   const wxml = fs.readFileSync(path.join(__dirname, '../pages/activity_list/activity_list.wxml'), 'utf8');
   assert.doesNotMatch(wxml, /src="\{\{item\.(?:largeCardBgImageUrl|smallCardBgImageUrl|largeCardGlassImageUrl)/);
   assert.doesNotMatch(wxml, /_home(?:Cover|Glass)Src\s*\|\|/);
-  assert.equal((wxml.match(/data-group="(?:joined|accepting|notStarted|ended)" data-activity-id="\{\{item\._id\}\}">/g) || []).length, 4);
+  assert.equal((wxml.match(/data-group="(?:\{\{homeGroup\}\}|notStarted|ended)" data-activity-id="\{\{item\._id\}\}">/g) || []).length, 4);
   assert.match(wxml, /src="\{\{item\._homeCoverSrc\}\}"\s+mode="aspectFill"/);
 });
 
