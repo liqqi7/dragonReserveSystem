@@ -201,3 +201,10 @@
   background: transparent;
   pointer-events: auto;
 }
+
+/* Let the current invitation show through the blurred home navigation. */
+.tab-bar-wrap--home .tab-item--active { background: rgba(255,255,255,0.12); }
+.tab-bar-wrap--home .tab-label { color: #F5F4F9; }
+.tab-bar-wrap--home .tab-label--active { color: #FFBC5B; }
+.tab-bar-wrap--home .tab-icon { filter: invert(100%); }
+.tab-bar-wrap--home .tab-item--active .tab-icon { filter: none; }

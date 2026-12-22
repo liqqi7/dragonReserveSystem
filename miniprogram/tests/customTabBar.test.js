@@ -37,12 +37,12 @@ test("custom tab bar follows the updated floating glass Pencil component", () =>
   assert.equal((wxml.match(/class="tab-item /g) || []).length, 4);
   assert.equal(componentJson.styleIsolation, "isolated");
   assert.match(wxml, /id="qa-custom-tab-bar"/);
-  assert.match(wxml, /class="tab-bar-wrap {{!hidden && !entering \? 'tab-bar-wrap--visible' : ''}}" hidden="{{hidden}}"/);
+  assert.match(wxml, /class="tab-bar-wrap {{selected === 0 \? 'tab-bar-wrap--home' : ''}} {{!hidden && !entering \? 'tab-bar-wrap--visible' : ''}}" hidden="{{hidden}}"/);
   assert.match(wxml, /id="qa-tab-glass"/);
   assert.match(wxml, /id="qa-tab-glass" class="tab-items-wrap \{\{modalMaskVisible \? 'tab-items-wrap--modal' : ''\}\}"/);
   assert.doesNotMatch(wxml, /modalContentOpacity/);
   assert.match(wxml, /id="qa-tab-glass-blur"[^>]*opacity: \{\{tabGlassBlurOpacity\}\}[^>]*blur\(\{\{tabGlassBlurRadiusRpx\}\}rpx\)/);
-  assert.match(wxml, /id="qa-tab-glass-fill"[^>]*rgba\(255, 255, 255, \{\{tabGlassFillOpacity\}\}\)/);
+  assert.match(wxml, /id="qa-tab-glass-fill"[^>]*selected === 0 \? 'rgba\(11, 10, 21, 0\.48\)' : 'rgba\(255, 255, 255, ' \+ tabGlassFillOpacity \+ '\)'/);
   assert.match(wxml, /id="qa-tab-glass-stroke"/);
   assert.match(wxml, /class="tab-glass-stroke"/);
   assert.match(wxml, /src="\/images\/tab-glass-stroke\.svg"/);

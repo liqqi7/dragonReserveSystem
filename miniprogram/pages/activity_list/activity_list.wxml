@@ -15,9 +15,24 @@
     <text>加载失败，点击重试</text>
   </view>
 </template>
+<template name="home-theme">
+  <view class="home-wash" style="background-image: {{card.homeWash || 'linear-gradient(180deg, #563243, #191625)'}}">
+    <view class="home-wash" style="background-image: {{card.homeGlow || 'none'}}"></view>
+    <view class="home-wash" style="background-image: {{card.homeLight || 'none'}}"></view>
+  </view>
+</template>
+<template name="home-washes">
+  <template is="home-theme" data="{{card: cards[pos]}}" />
+  <view id="home-previous" class="home-wash wash-neighbour">
+    <template wx:if="{{pos || 2 < count}}" is="home-theme" data="{{card: cards[pos ? pos - 1 : count - 1]}}" />
+  </view>
+  <view id="home-next" class="home-wash wash-neighbour">
+    <template wx:if="{{pos + 1 < count || 2 < count}}" is="home-theme" data="{{card: cards[pos + 1 < count ? pos + 1 : 0]}}" />
+  </view>
+</template>
 <!-- 页面容器 -->
 <view class="page-wrap">
-  <view class="home-wash" style="background: {{groupedActivities[homeGroup][focusedCardIndex[homeGroup]].homeWash || 'linear-gradient(180deg, #563243, #191625)'}}"></view>
+  <template is="home-washes" data="{{cards: groupedActivities[homeGroup], pos: focusedCardIndex[homeGroup], count: groupedActivities[homeGroup].length}}" />
   <scroll-view
     class="main-scroll" scroll-into-view="{{homeAnchor}}"
     type="list"
@@ -84,6 +99,9 @@
         <block wx:else>
         <swiper
           id="qaInvitationSwiper"
+          worklet:onscrollstart="onWashStart"
+          worklet:onscrollupdate="onWashUpdate"
+          worklet:onscrollend="onWashEnd"
           class="cards-swiper large-cards-swiper"
           current="{{focusedCardIndex[homeGroup]}}"
           duration="180"
@@ -118,7 +136,7 @@
                 data-id="{{item._id}}"
               >
                 <!-- 大卡片 -->
-                <view class="large-card">
+                <view class="large-card" style="background-color: {{item.homeBase}}">
                 <image
                   wx:if="{{item._homeCoverSrc}}"
                   class="card-image-bg"
@@ -134,7 +152,7 @@
                   data-activity-name="{{item.name}}"
                   data-url="{{homeGroup === 'joined' ? item.largeCardBgImageUrl : item.smallCardBgImageUrl}}"
                 />
-                <view class="poster-shade"></view>
+                <view class="poster-shade" style="background-image: {{item.homeShade}}"></view>
                 <view class="poster-date"><text class="poster-month">{{item.homeMonth}} 月</text><text class="poster-day">{{item.homeDay}}</text></view>
                 <text class="poster-badge">{{homeGroup === 'joined' ? '✓ 已报名' : homeGroup === 'accepting' && item.maxParticipants != null ? '剩 ' + (item.maxParticipants - item.participantCount) + ' 席' : homeTitles[homeGroup]}}</text>
                 <view class="poster-copy">
@@ -162,10 +180,10 @@
                       />
                     </view>
                   </view>
-                  <view class="glass-tint-layer"></view>
+                  <view class="glass-tint-layer" style="background-image: {{item.homeFoot}}"></view>
                   <view class="glass-content">
                     <view class="poster-roster" catchtap="showHomePeople" data-id="{{item._id}}" role="button" aria-label="查看参与人员">
-                      <image wx:for="{{item.homeFaces}}" wx:for-item="face" wx:key="id" src="{{face.src}}" class="poster-face" mode="aspectFill" />
+                      <image wx:for="{{item.homeFaces}}" wx:for-item="face" wx:key="id" src="{{face.src}}" class="poster-face" style="border-color: {{item.homeEdge}}" mode="aspectFill" />
                       <text class="poster-count">{{item.participantCount}}{{item.maxParticipants != null ? ' / ' + item.maxParticipants : ''}} 人已报名</text>
                     </view>
                     <text class="poster-go">›</text>

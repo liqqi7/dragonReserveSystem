@@ -46,9 +46,14 @@ function paletteFromPixels(pixels) {
 const palettes = new Map();
 const pending = new Map();
 
-function sampleCover(src) {
-  if (palettes.has(src)) return Promise.resolve(palettes.get(src));
-  if (pending.has(src)) return pending.get(src);
+function paletteKey(src, home) {
+  return home ? "home:" + src : src;
+}
+
+function sampleCover(src, homeSampler) {
+  const key = paletteKey(src, homeSampler);
+  if (palettes.has(key)) return Promise.resolve(palettes.get(key));
+  if (pending.has(key)) return pending.get(key);
   const task = new Promise(resolve => {
     let canvas, image, done = false;
     const finish = palette => {
@@ -59,13 +64,13 @@ function sampleCover(src) {
       if (canvas) canvas.width = canvas.height = 0;
       if (palette) {
         if (palettes.size >= 24) palettes.delete(palettes.keys().next().value);
-        palettes.set(src, palette);
+        palettes.set(key, palette);
       }
       resolve(palette);
     };
     const timer = setTimeout(() => finish(null), 2500);
     try {
-      canvas = wx.createOffscreenCanvas({ type: "2d", width: WIDTH, height: HEIGHT });
+      canvas = wx.createOffscreenCanvas({ type: "2d", width: WIDTH, height: homeSampler ? 43 : HEIGHT });
       image = canvas.createImage();
       image.onerror = () => finish(null);
       image.onload = () => {
@@ -78,14 +83,21 @@ function sampleCover(src) {
           const ctx = canvas.getContext("2d");
           ctx.drawImage(image, (width - w) / 2, height / 2 - .36 * h, w, .62 * h, 0, 0, WIDTH, HEIGHT);
           const { data } = ctx.getImageData(0, 0, WIDTH, HEIGHT);
-          finish(data.length === WIDTH * HEIGHT * 4 ? paletteFromPixels(data) : null);
+          if (data.length !== WIDTH * HEIGHT * 4) return finish(null);
+          if (!homeSampler) return finish(paletteFromPixels(data));
+          // Home poster samples span 4%–90% of its visible height.
+          const unit = Math.min(width / 316, height / 347);
+          ctx.clearRect(0, 0, WIDTH, 43);
+          ctx.drawImage(image, (width - 316 * unit) / 2, height / 2 - .46 * 347 * unit,
+            316 * unit, .86 * 347 * unit, 0, 0, WIDTH, 43);
+          finish(homeSampler(data, ctx.getImageData(0, 0, WIDTH, 43).data));
         } catch (_) { finish(null); }
       };
       image.src = src;
     } catch (_) { finish(null); }
-  }).finally(() => pending.delete(src));
-  pending.set(src, task);
+  }).finally(() => pending.delete(key));
+  pending.set(key, task);
   return task;
 }
 
-module.exports = { paletteFromPixels, sampleCover, cachedPalette: src => palettes.get(src) };
+module.exports = { tone, paletteFromPixels, sampleCover, cachedPalette: (src, home) => palettes.get(paletteKey(src, home)) };

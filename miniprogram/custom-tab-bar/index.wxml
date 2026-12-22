@@ -1,7 +1,7 @@
-<view id="qa-custom-tab-bar" class="tab-bar-wrap {{!hidden && !entering ? 'tab-bar-wrap--visible' : ''}}" hidden="{{hidden}}" style="height: calc(52px + {{bottomInsetPx}}px); padding-bottom: {{bottomInsetPx}}px;">
+<view id="qa-custom-tab-bar" class="tab-bar-wrap {{selected === 0 ? 'tab-bar-wrap--home' : ''}} {{!hidden && !entering ? 'tab-bar-wrap--visible' : ''}}" hidden="{{hidden}}" style="height: calc(52px + {{bottomInsetPx}}px); padding-bottom: {{bottomInsetPx}}px;">
   <view id="qa-tab-glass" class="tab-items-wrap {{modalMaskVisible ? 'tab-items-wrap--modal' : ''}}">
     <view id="qa-tab-glass-blur" class="tab-glass-blur" style="opacity: {{tabGlassBlurOpacity}}; -webkit-backdrop-filter: blur({{tabGlassBlurRadiusRpx}}rpx); backdrop-filter: blur({{tabGlassBlurRadiusRpx}}rpx);"></view>
-    <view id="qa-tab-glass-fill" class="tab-glass-fill" style="background: rgba(255, 255, 255, {{tabGlassFillOpacity}});"></view>
+    <view id="qa-tab-glass-fill" class="tab-glass-fill" style="background: {{selected === 0 ? 'rgba(11, 10, 21, 0.48)' : 'rgba(255, 255, 255, ' + tabGlassFillOpacity + ')'}};"></view>
     <image id="qa-tab-glass-stroke" class="tab-glass-stroke" src="/images/tab-glass-stroke.svg" mode="scaleToFill" />
     <view id="qa-tab-home" class="tab-item {{selected === 0 ? 'tab-item--active' : ''}}" catchtap="onTabTap" data-index="0" aria-role="tab" aria-selected="{{selected === 0}}">
       <view class="tab-icon" aria-hidden="true">

@@ -67,7 +67,7 @@ function pickCardMediaMetaFromDataset(dataset, mediaType) {
 }
 
 
-const coverColors = require("../../utils/inviteColors");
+const { homeTheme, sampleHomeCover, presets } = require("../../utils/homePalette");
 const GUIDE_KEY = "home-group-switch-v1:";
 const HOME_GROUPS = [
   {key: "joined", title: "我参与的"}, {key: "accepting", title: "可报名"},
@@ -144,9 +144,12 @@ Page({
   },
 
   onResize() {
+    this._resetHomeWash();
+    if (this._washStride) this._washStride.value = wx.getWindowInfo().windowWidth * 634.62 / 750;
     this.setData({bottomSafeAreaRpx: getBottomContentInsetRpx()});
   },
   onReady() {
+    this._bindHomeWash();
     this._homeFirstFrameReady = true;
     this._cardEntranceNotBefore = Date.now() + COLD_START_CARD_ENTRANCE_DELAY_MS;
     this._scheduleColdStartCardEntrance();
@@ -218,6 +221,7 @@ Page({
   },
 
   onHide() {
+    this._resetHomeWash();
     this.closeHomeSheet();
     this._pageVisible = false;
     this._loadGeneration = (this._loadGeneration || 0) + 1;
@@ -306,6 +310,7 @@ Page({
       try { wx.setStorageSync(GUIDE_KEY + (this.data.myUserId || "guest"), true); }
       catch (_) { /* Storage may be unavailable. Keep the choice for this session. */ }
     }
+    this._resetHomeWash();
     this._homePicked = true;
     this.closeHomeSheet();
     this.setData({
@@ -320,6 +325,7 @@ Page({
   },
 
   toggleHomeView() {
+    this._resetHomeWash();
     this.setData({ homeListMode: !this.data.homeListMode }, () => this._scheduleColdStartCardEntrance());
   },
 
@@ -387,8 +393,7 @@ Page({
         const key = this._cardMediaKey(item, group);
         const cover = group === "joined" ? item.largeCardBgImageUrl : item.smallCardBgImageUrl;
         const view = Object.assign({}, item);
-        const palette = coverColors[item.activityCoverId] || ["#674052", "#402B46", "#302035", "#1F1B2B"];
-        view.homeWash = `linear-gradient(180deg, ${palette[1]} 0%, ${palette[0]} 34%, ${palette[2]} 72%, ${palette[3]} 100%)`;
+        Object.assign(view, homeTheme(item.activityCoverId, this._homeReadyImages.get(cover)));
         const parts = String(item.startTime || "").split(" ");
         view.homeMonth = Number(parts[0].slice(5, 7)) || "";
         view.homeDay = parts[0].slice(8, 10);
@@ -740,6 +745,7 @@ Page({
         patch[`${prefix}._homeMediaReady`] = true;
       }
       const afterReady = () => {
+        this._sampleHomeThemes();
         this._homePresentationDiagnostics?.check();
       };
       if (Object.keys(patch).length) this.setData(patch, afterReady);
@@ -876,12 +882,89 @@ Page({
     this._tryRevealCreatedCard();
   },
 
+  _bindHomeWash() {
+    if (this.renderer === "webview" || !wx.worklet?.shared || !this.applyAnimatedStyle) return;
+    const progress = wx.worklet.shared(0);
+    this._washProgress = progress;
+    this._washOrigin = wx.worklet.shared(null);
+    this._washStride = wx.worklet.shared((wx.getWindowInfo().windowWidth || 390) * 634.62 / 750);
+    this.applyAnimatedStyle("#home-previous", () => {
+      'worklet';
+      return { opacity: Math.max(0, -progress.value) };
+    });
+    this.applyAnimatedStyle("#home-next", () => {
+      'worklet';
+      return { opacity: Math.max(0, progress.value) };
+    });
+  },
+
+  onWashStart(e) {
+    'worklet';
+    if (!this._washOrigin) return;
+    this._washOrigin.value = e.detail.dx || 0;
+    this._washProgress.value = 0;
+  },
+
+  onWashUpdate(e) {
+    'worklet';
+    if (!this._washOrigin || this._washOrigin.value === null || typeof e.detail.dx !== "number") return;
+    const delta = (e.detail.dx - this._washOrigin.value) / this._washStride.value;
+    this._washProgress.value = Math.min(1, Math.max(-1, delta));
+  },
+
+  onWashEnd() {
+    'worklet';
+    if (!this._washOrigin) return;
+    this._washOrigin.value = null;
+    this._washProgress.value = 0;
+  },
+
+  _resetHomeWash() {
+    if (this._washProgress) {
+      this._washOrigin.value = null;
+      this._washProgress.value = 0;
+    }
+  },
+
+  // Only inspect the visible neighbourhood. Use the media queue's local path
+  // so custom artwork never triggers another network request.
+  _sampleHomeThemes() {
+    if (this._pageVisible === false || !wx.createOffscreenCanvas) return;
+    const group = this.data.homeGroup;
+    const cards = this.data.groupedActivities[group];
+    const current = this.data.focusedCardIndex[group];
+    if (!cards.length) return;
+    const count = cards.length;
+    for (const index of new Set([current, (current + 1) % count, (current + count - 1) % count])) {
+      const card = cards[index];
+      const src = card?._homeCoverSrc;
+      if (!src || presets[card.activityCoverId] || card._sampledSrc === src) continue;
+      if (!this._samplingCovers) this._samplingCovers = new Set();
+      if (this._samplingCovers.has(card)) continue;
+      this._samplingCovers.add(card);
+      sampleHomeCover(src).then(palette => {
+        this._samplingCovers.delete(card);
+        const live = this.data.groupedActivities[group]?.[index];
+        if (this._pageVisible === false || live !== card || live._homeCoverSrc !== src) return;
+        const prefix = 'groupedActivities.' + group + '[' + index + '].';
+        const patch = { [prefix + '_sampledSrc']: src };
+        if (palette) {
+          for (const [key, value] of Object.entries(homeTheme(card.activityCoverId, src))) {
+            patch[prefix + key] = value;
+          }
+        }
+        this.setData(patch);
+      });
+    }
+  },
+
   onGroupSwiperChange(e) {
     const group = e.currentTarget && e.currentTarget.dataset
       ? String(e.currentTarget.dataset.group || "")
       : "";
     if (!group || !Object.prototype.hasOwnProperty.call(this.data.focusedCardIndex, group)) return;
     const current = Math.max(0, Math.floor(Number(e.detail && e.detail.current) || 0));
+    if (group === this.data.homeGroup) this._resetHomeWash();
     this._homePresentationDiagnostics?.swipe();
     this._rememberFocusedCard(group, current);
     this.setData({ [`focusedCardIndex.${group}`]: current }, () => {
@@ -896,6 +979,7 @@ Page({
         });
       }
       this._prepareHomeCardImages();
+      if (group === this.data.homeGroup) this._sampleHomeThemes();
       const endedCount = (this.data.groupedActivities.ended || []).length;
       if (group === "ended" && this.data.endedHasMore && current === endedCount) {
         this.loadMoreEndedActivities();

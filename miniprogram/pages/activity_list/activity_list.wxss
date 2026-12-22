@@ -12,6 +12,7 @@ page { background: #241D32; }
 }
 
 .home-wash { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.wash-neighbour { opacity: 0; }
 /* ── 自定义透明顶部栏 ── */
 .custom-navbar {
   position: relative;
@@ -296,6 +297,8 @@ page { background: #241D32; }
   z-index: 0;
 }
 
+.large-card .card-image-bg { height: 77.46%; }
+
 .glass-meta-icon-img {
   width: 25.00rpx;
   height: 25.00rpx;
@@ -436,7 +439,7 @@ page { background: #241D32; }
 .empty-group { padding: 64rpx 0; text-align: center; color: #FFFFFF; font-size: 30rpx; }
 .empty-action { display: block; padding: 24rpx; text-align: center; font-size: 28rpx; color: #FFCE92; }
 .poster-shade {
-  position: absolute; top: 0; bottom: 0; left: 0; right: 0;
+  position: absolute; top: 0; height: 78%; left: 0; right: 0;
   background: linear-gradient(180deg, rgba(21,14,34,0.1) 0%, rgba(24,15,32,0) 31%, rgba(26,15,36,0.8) 60%, #271D34 84%);
 }
 .poster-date { position: absolute; left: 34rpx; top: 34rpx; width: 92rpx; background: #FFFFFF; border-radius: 24rpx; padding: 6rpx 0; }

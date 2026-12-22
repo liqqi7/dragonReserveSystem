@@ -34,6 +34,7 @@ function harness(options = {}) {
     Date: class extends Date { static now() { return c.now(); } },
     setTimeout: c.set, clearTimeout: c.clear,
     require(name) {
+      if (name.endsWith("/homePalette")) return require("../utils/homePalette");
       if (name.endsWith("/homeCardImagePriority")) return require("../utils/homeCardImagePriority");
       if (name.endsWith("/activityEnrich")) return require("../utils/activityEnrich");
       if (name.endsWith("/homeImagePreparation")) return require("../utils/homeImagePreparation");
