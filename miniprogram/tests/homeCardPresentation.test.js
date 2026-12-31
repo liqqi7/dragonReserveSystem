@@ -130,6 +130,32 @@ test('card navigation does not wait for asynchronous home media readiness', () =
   );
 });
 
+test('accepting cards keep their covers and detail targets across repeated wraps in both directions', () => {
+  const h = harness();
+  h.page.onReady();
+  h.page.setData({ homeGroup: 'accepting' });
+  const accepting = [small(1), small(2), small(3), { ...small(4), smallCardBgImageUrl: 'small-3' }];
+  h.setGroups({ accepting });
+  for (const url of ['small-1', 'small-2', 'small-3']) h.ready(url);
+  h.c.advance(2000);
+
+  for (const current of [3, 2, 1, 0, 3, 2, 1, 0, 1, 2, 3, 0, 1, 2, 3, 0]) {
+    h.page.onGroupSwiperChange({
+      currentTarget: { dataset: { group: 'accepting' } },
+      detail: { current, source: 'touch' }
+    });
+    h.c.advance(200);
+    const { focusedCardIndex, groupedActivities } = h.page.data;
+    assert.equal(focusedCardIndex.accepting, current);
+    const card = groupedActivities.accepting[focusedCardIndex.accepting];
+    assert.equal(card._homeSlotEntered, true);
+    assert.equal(card._homeMediaReady, true);
+    assert.equal(card._homeCoverSrc, `/local/${accepting[current].smallCardBgImageUrl}`);
+    h.page.showDetail({ currentTarget: { dataset: { id: card._id } } });
+    assert.equal(h.navigationCalls.at(-1).url, `/pages/activity_detail/activity_detail?id=${accepting[current]._id}`);
+  }
+});
+
 test('a missing glass callback never blocks other cards or the Tab, even after 60 seconds', () => {
   const h = harness(); h.page.onReady();
   h.setGroups({ joined: [big(1), big(2), big(3)], ended: [small(4)] });

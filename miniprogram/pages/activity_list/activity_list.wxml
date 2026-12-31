@@ -97,6 +97,7 @@
           </view>
         </block>
         <block wx:else>
+        <!-- 循环轮播跨首尾后，Skyline 的额外预渲染会让已就绪的大卡片内容变空。 -->
         <swiper
           id="qaInvitationSwiper"
           worklet:onscrollstart="onWashStart"
@@ -108,7 +109,7 @@
           easing-function="easeOutCubic"
           previous-margin="57.69rpx"
           next-margin="57.69rpx"
-          cache-extent="1"
+          cache-extent="0"
           circular="{{groupedActivities[homeGroup].length > 2}}"
           data-group="{{homeGroup}}"
           bindchange="onGroupSwiperChange"

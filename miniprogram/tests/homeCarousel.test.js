@@ -48,7 +48,12 @@ test("home carousels use native Skyline swiper paging", () => {
   const activitySwipers = [...wxml.matchAll(/<swiper\s+([\s\S]*?bindchange="onGroupSwiperChange"[^>]*)>/g)];
   assert.equal(activitySwipers.length, 3);
   for (const [, attributes] of activitySwipers) {
-    assert.match(attributes, /cache-extent="1"/);
+    if (attributes.includes('id="qaInvitationSwiper"')) {
+      assert.match(attributes, /cache-extent="0"/);
+      assert.ok(attributes.includes('circular="{{groupedActivities[homeGroup].length > 2}}"'));
+    } else {
+      assert.match(attributes, /cache-extent="1"/);
+    }
     assert.match(attributes, /duration="180"/);
     assert.match(attributes, /easing-function="easeOutCubic"/);
   }
